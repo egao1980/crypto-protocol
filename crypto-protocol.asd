@@ -1,6 +1,6 @@
 (defsystem "crypto-protocol"
-  :version "0.2.0"
-  :description "CLOS crypto protocol for cl-stack (recipes + hazmat AEAD/digest/HMAC/sign)"
+  :version "0.3.0"
+  :description "CLOS crypto protocol for cl-stack (recipes, hazmat AEAD/digest/HMAC/sign, X.509 and key files)"
   :author "egao1980"
   :license "MIT"
   :depends-on ()
@@ -9,7 +9,8 @@
   :pathname "src"
   :components ((:file "package")
                (:file "conditions")
-               (:file "protocol"))
+               (:file "protocol")
+               (:file "x509"))
   :in-order-to ((test-op (test-op "crypto-protocol/tests"))))
 
 (defsystem "crypto-protocol/tests"
@@ -17,7 +18,8 @@
   :pathname "tests"
   :serial t
   :components ((:file "package")
-               (:file "protocol-test"))
+               (:file "protocol-test")
+               (:file "x509-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)
                (error "tests failed for ~A" (component-name c)))))

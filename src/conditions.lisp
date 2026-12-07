@@ -13,3 +13,20 @@
 (define-condition crypto-key-error (crypto-error) ())
 
 (define-condition crypto-unsupported (crypto-error) ())
+
+(define-condition crypto-format-error (crypto-error) ()
+  (:report (lambda (c s)
+             (format s "malformed crypto input~@[: ~a~]" (crypto-error-message c))))
+  (:documentation "PEM / DER / PKCS input that does not parse."))
+
+(define-condition crypto-password-required (crypto-key-error) ()
+  (:report (lambda (c s)
+             (format s "password required~@[: ~a~]" (crypto-error-message c))))
+  (:documentation "Encrypted key or bundle loaded without a password.
+LOAD-PRIVATE-KEY and LOAD-PKCS12 offer the USE-PASSWORD restart."))
+
+(define-condition crypto-bad-password (crypto-key-error) ()
+  (:report (lambda (c s)
+             (format s "wrong password~@[: ~a~]" (crypto-error-message c))))
+  (:documentation "Encrypted key or bundle did not decrypt with the password given.
+LOAD-PRIVATE-KEY and LOAD-PKCS12 offer the USE-PASSWORD restart."))

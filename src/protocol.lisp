@@ -142,9 +142,13 @@ Prefer SEAL for application data."
                       (%octets message))
                   (%octets signature)))
 
-(defun generate-key-pair (algorithm &key (backend *crypto-backend*))
-  "→ (values private public) for ALGORITHM."
-  (backend-generate-key-pair (%ensure-backend backend) algorithm))
+(defun generate-key-pair (algorithm &rest options &key (backend *crypto-backend*)
+                                                     &allow-other-keys)
+  "→ (values private public) for ALGORITHM. Other keyword OPTIONS go to the
+backend, e.g. :bits 3072 for :rsa or :curve :p-384 for :ec (crypto-backend-openssl)."
+  (apply #'backend-generate-key-pair (%ensure-backend backend) algorithm
+         (loop for (k v) on options by #'cddr
+               unless (eq k :backend) append (list k v))))
 
 (defun generate-key (&key (nbytes +seal-key-length+))
   "CSPRNG key material. Prefers secrets-protocol; falls back to Ironclad OS PRNG."

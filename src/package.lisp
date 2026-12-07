@@ -6,6 +6,10 @@
            #:crypto-key-error
            #:crypto-unsupported
            #:crypto-error-message
+           #:crypto-format-error
+           #:crypto-password-required
+           #:crypto-bad-password
+           #:use-password
 
            #:crypto-backend
            #:*crypto-backend*
@@ -32,6 +36,63 @@
            #:sign
            #:verify
            #:generate-key-pair
+
+           ;; X.509 / key files
+           #:crypto-key
+           #:private-key
+           #:public-key
+           #:key-der
+           #:key-algorithm
+           #:key-size
+           #:key-curve
+           #:private-key-public-key
+           #:certificate
+           #:certificate-der
+           #:certificate-version
+           #:certificate-serial-number
+           #:certificate-subject
+           #:certificate-subject-string
+           #:certificate-issuer
+           #:certificate-issuer-string
+           #:certificate-not-before
+           #:certificate-not-after
+           #:certificate-subject-alt-names
+           #:certificate-dns-names
+           #:certificate-key-usage
+           #:certificate-extended-key-usage
+           #:certificate-ca-p
+           #:certificate-path-length
+           #:certificate-signature-algorithm
+           #:certificate-signature-algorithm-oid
+           #:certificate-public-key
+           #:certificate-valid-at-p
+           #:certificate-self-issued-p
+           #:certificate-fingerprint
+           #:decode-pem
+           #:encode-pem
+           #:load-certificate
+           #:load-certificates
+           #:encode-certificate
+           #:load-private-key
+           #:load-public-key
+           #:encode-private-key
+           #:encode-public-key
+           #:make-certificate
+           #:make-self-signed-certificate
+           #:verify-certificate-signature
+           #:load-pkcs12
+           #:encode-pkcs12
+           #:backend-decode-pem
+           #:backend-encode-pem
+           #:backend-load-certificates
+           #:backend-load-private-key
+           #:backend-load-public-key
+           #:backend-encode-private-key
+           #:backend-encode-public-key
+           #:backend-make-certificate
+           #:backend-verify-certificate-signature
+           #:backend-load-pkcs12
+           #:backend-encode-pkcs12
 
            #:+seal-magic+
            #:+seal-nonce-length+

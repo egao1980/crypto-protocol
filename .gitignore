@@ -4,3 +4,5 @@
 *~
 .DS_Store
 .cl-repository/
+.cl-repository/
+cl-repo.lock
