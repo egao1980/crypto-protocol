@@ -50,8 +50,9 @@
   (:documentation "→ plaintext octets, or signal crypto-authentication-error."))
 
 (defgeneric backend-sign (backend algorithm key message &key)
-  (:documentation "Sign MESSAGE with KEY. ALGORITHM is :ed25519, :rsa-pss-sha256,
-:ecdsa-p256-sha256, or :rsa-pkcs1-sha256. → signature octets."))
+  (:documentation "Sign MESSAGE with KEY. ALGORITHM is :ed25519, :ed448, :rsa-pss-sha256,
+:ecdsa-p256-sha256, :ecdsa-p384-sha384, :ecdsa-p521-sha512, :rsa-pkcs1-sha256,
+:ml-dsa-44/65/87 or :slh-dsa-*. → signature octets."))
 
 (defgeneric backend-verify (backend algorithm key message signature &key)
   (:documentation "Verify SIGNATURE. T on success; signal crypto-authentication-error
@@ -117,12 +118,12 @@ Prefer SEAL for application data."
                         (%octets ciphertext) :nonce nonce :tag tag :aad aad))
 
 (defun sign (message &key algorithm key (backend *crypto-backend*))
-  "Hazmat sign. ALGORITHM required. KEY is a backend key object or raw octets
-(Ed25519 seed / public)."
-  (unless algorithm
-    (error 'crypto-key-error :message "sign requires :algorithm"))
+  "Hazmat sign. KEY is a PRIVATE-KEY, a backend key object or raw octets
+(Ed25519 seed / public). ALGORITHM defaults to SIGNATURE-ALGORITHM-FOR-KEY when
+KEY is a PRIVATE-KEY; other keys need it."
   (unless key
     (error 'crypto-key-error :message "sign requires :key"))
+  (setf algorithm (%sign-algorithm "sign" algorithm key))
   (backend-sign (%ensure-backend backend) algorithm key
                 (if (stringp message)
                     (error 'crypto-key-error
@@ -130,11 +131,11 @@ Prefer SEAL for application data."
                     (%octets message))))
 
 (defun verify (message signature &key algorithm key (backend *crypto-backend*))
-  "Hazmat verify. Signals CRYPTO-AUTHENTICATION-ERROR on a bad signature."
-  (unless algorithm
-    (error 'crypto-key-error :message "verify requires :algorithm"))
+  "Hazmat verify. Signals CRYPTO-AUTHENTICATION-ERROR on a bad signature.
+ALGORITHM defaults as in SIGN."
   (unless key
     (error 'crypto-key-error :message "verify requires :key"))
+  (setf algorithm (%sign-algorithm "verify" algorithm key))
   (backend-verify (%ensure-backend backend) algorithm key
                   (if (stringp message)
                       (error 'crypto-key-error
@@ -145,10 +146,14 @@ Prefer SEAL for application data."
 (defun generate-key-pair (algorithm &rest options &key (backend *crypto-backend*)
                                                      &allow-other-keys)
   "→ (values private public) for ALGORITHM. Other keyword OPTIONS go to the
-backend, e.g. :bits 3072 for :rsa or :curve :p-384 for :ec (crypto-backend-openssl)."
+backend. Defaults (2026-12): RSA keys get :bits *DEFAULT-RSA-BITS* (3072), :ec
+keys :curve *DEFAULT-EC-CURVE* (:p-384). RSA under *MINIMUM-RSA-BITS* (2048)
+signals CRYPTO-WEAK-KEY with restarts CONTINUE (make it anyway) and USE-VALUE
+(other bits). PQ signature keys: :ml-dsa-44/65/87, :slh-dsa-*."
   (apply #'backend-generate-key-pair (%ensure-backend backend) algorithm
-         (loop for (k v) on options by #'cddr
-               unless (eq k :backend) append (list k v))))
+         (%key-pair-options algorithm
+                            (loop for (k v) on options by #'cddr
+                                  unless (eq k :backend) append (list k v)))))
 
 (defun generate-key (&key (nbytes +seal-key-length+))
   "CSPRNG key material. Prefers secrets-protocol; falls back to Ironclad OS PRNG."

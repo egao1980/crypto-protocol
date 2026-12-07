@@ -68,9 +68,48 @@ Errors: `crypto-format-error`, `crypto-password-required`, `crypto-bad-password`
   (stack-crypto:load-private-key #p"key.pem"))
 ```
 
-Not yet: CSRs, JWK, signing with OpenSSL keys (egao1980/crypto-protocol issues).
+Not yet: CSRs, JWK, classical signing with OpenSSL keys (egao1980/crypto-protocol issues).
 
-OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.3.0`
+OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.4.0`
+
+## Defaults for new keys and post-quantum API (0.4.0)
+
+Defaults follow the December 2026 guidance (reasons and sources: cl-stack
+[crypto.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/crypto.md#algorithm-defaults-2026-12)):
+
+| What | Default |
+|------|---------|
+| `seal` / `digest` / `hmac` | AES-256-GCM / SHA-256 / HMAC-SHA256 (unchanged) |
+| `generate-key-pair :ec` | P-384 (`*default-ec-curve*`) |
+| `generate-key-pair :rsa` (and RSA signature names) | 3072 bits (`*default-rsa-bits*`); under 2048 (`*minimum-rsa-bits*`) signals `crypto-weak-key` |
+| `sign` / `verify` without `:algorithm` | from the key: P-384 → `:ecdsa-p384-sha384`, RSA → `:rsa-pss-sha256`, Ed25519, ML-DSA, SLH-DSA |
+| `make-certificate` without `:hash` | matches the signing key: SHA-384 for P-384, SHA-512 for P-521, else SHA-256 |
+| KEM | `*default-kem-algorithm*` = `:x25519-ml-kem-768` |
+| PQ signature | `*default-pq-signature-algorithm*` = `:ml-dsa-65` |
+
+`crypto-weak-key` offers `continue` (make the key anyway) and `use-value`
+(other bits):
+
+```lisp
+(handler-bind ((stack-crypto:crypto-weak-key #'continue))
+  (stack-crypto:generate-key-pair :rsa :bits 1024))   ; legacy interop only
+```
+
+Post-quantum (needs a backend that has it, e.g. `crypto-backend-openssl`
+0.2.0; others signal `crypto-unsupported`):
+
+```lisp
+;; KEM: ML-KEM-512/768/1024 (FIPS 203) and the X25519 + ML-KEM-768 hybrid
+(multiple-value-bind (sk pk) (stack-crypto:generate-kem-key-pair :x25519-ml-kem-768)
+  (multiple-value-bind (secret ciphertext) (stack-crypto:kem-encapsulate pk)
+    (equalp secret (stack-crypto:kem-decapsulate sk ciphertext))))   ; → T
+
+;; Signatures: :ml-dsa-44/65/87 (FIPS 204), :slh-dsa-sha2-128s … :slh-dsa-shake-256f (FIPS 205)
+(multiple-value-bind (sk pk) (stack-crypto:generate-key-pair :ml-dsa-65)
+  (stack-crypto:verify msg (stack-crypto:sign msg :key sk) :key pk))
+```
+
+Hybrid KEM keys have no standard DER yet: their `key-encoding` is `:raw`.
 
 Companion: [`secrets-protocol`](https://github.com/egao1980/secrets-protocol).
 
