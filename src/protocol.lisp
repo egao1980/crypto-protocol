@@ -51,7 +51,8 @@
 
 (defgeneric backend-sign (backend algorithm key message &key)
   (:documentation "Sign MESSAGE with KEY. ALGORITHM is :ed25519, :ed448, :rsa-pss-sha256,
-:ecdsa-p256-sha256, :ecdsa-p384-sha384, :ecdsa-p521-sha512, :rsa-pkcs1-sha256,
+:ecdsa-p256-sha256, :ecdsa-p384-sha384, :ecdsa-p521-sha512 (or another curve / SHA pair,
+such as :ecdsa-p384-sha256, found in certificates), :rsa-pkcs1-sha256,
 :ml-dsa-44/65/87 or :slh-dsa-*. → signature octets."))
 
 (defgeneric backend-verify (backend algorithm key message signature &key)

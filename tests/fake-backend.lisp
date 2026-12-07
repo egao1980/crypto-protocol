@@ -67,9 +67,9 @@
     (subseq ciphertext 0 (- n pad))))
 
 (defun fake-signature (algorithm message)
-  (let ((n (case algorithm
-             (:ecdsa-p256-sha256 64) (:ecdsa-p384-sha384 96) (:ecdsa-p521-sha512 132)
-             (t 48))))
+  (let ((n (let ((name (string algorithm)))
+             (cond ((search "ECDSA-P256" name) 64) ((search "ECDSA-P384" name) 96)
+                   ((search "ECDSA-P521" name) 132) (t 48)))))
     (let ((s (fake-hash message n)))
       ;; ECDSA r, s with a zero top octet now and then, to test DER minimal ints
       (when (> n 64) (setf (aref s 0) 0))
