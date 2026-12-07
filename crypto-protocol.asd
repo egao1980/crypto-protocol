@@ -1,10 +1,10 @@
 (defsystem "crypto-protocol"
-  :version "0.4.0"
-  :description "CLOS crypto protocol for cl-stack (recipes, hazmat AEAD/digest/HMAC/sign, X.509 and key files, PQ KEM and signatures)"
+  :version "0.5.0"
+  :description "CLOS crypto protocol for cl-stack (recipes, hazmat AEAD/digest/HMAC/sign, X.509, CSRs, key files and PKCS#12 in pure Lisp on asn1-protocol, PQ KEM and signatures)"
   :author "egao1980"
   :license "MIT"
-  :depends-on ()
-
+  :depends-on ((:version "asn1-protocol" "0.1.0") "encoding-protocol"
+               (:version "ip-protocol" "0.1.1"))
   :serial t
   :pathname "src"
   :components ((:file "package")
@@ -12,17 +12,29 @@
                (:file "protocol")
                (:file "x509")
                (:file "defaults")
+               (:file "math")
+               (:file "der")
+               (:file "pem")
+               (:file "keys")
+               (:file "certificates")
+               (:file "pkcs12")
                (:file "pq"))
   :in-order-to ((test-op (test-op "crypto-protocol/tests"))))
 
 (defsystem "crypto-protocol/tests"
-  :depends-on ("crypto-protocol" "rove")
+  :depends-on ("crypto-protocol" "rove" (:version "ip-protocol" "0.1.1"))
   :pathname "tests"
   :serial t
   :components ((:file "package")
                (:file "protocol-test")
                (:file "x509-test")
-               (:file "defaults-test"))
+               (:file "defaults-test")
+               (:file "fake-backend")
+               (:file "pem-test")
+               (:file "parse-test")
+               (:file "build-test")
+               (:file "fuzz-test")
+               (:file "java-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)
                (error "tests failed for ~A" (component-name c)))))

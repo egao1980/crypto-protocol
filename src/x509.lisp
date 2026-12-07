@@ -27,11 +27,18 @@ with no standard DER yet (the hybrid :x25519-ml-kem-768: the raw key encoding)."
   (:documentation "Key material read from or written to key files."))
 
 (defclass private-key (crypto-key)
-  ((public-key :initarg :public-key :initform nil :reader private-key-public-key))
+  ((public-key :initarg :public-key :initform nil))
   (:documentation "Private key. KEY-DER is the unencrypted PKCS#8 DER."))
 
 (defclass public-key (crypto-key) ()
   (:documentation "Public key. KEY-DER is the SubjectPublicKeyInfo DER."))
+
+(defun private-key-public-key (key &optional (backend *crypto-backend*))
+  "The PUBLIC-KEY of private KEY. Key files that do not carry it (Ed25519 seeds,
+ML-DSA seeds, EC keys without the point) get it from BACKEND once."
+  (or (slot-value key (quote public-key))
+      (setf (slot-value key (quote public-key))
+            (backend-derive-public-key (%ensure-backend backend) key))))
 
 (defmethod print-object ((k crypto-key) stream)
   (print-unreadable-object (k stream :type t)
@@ -68,7 +75,13 @@ with no standard DER yet (the hybrid :x25519-ml-kem-768: the raw key encoding)."
                         :reader certificate-signature-algorithm)
    (signature-algorithm-oid :initarg :signature-algorithm-oid :initform nil
                             :reader certificate-signature-algorithm-oid)
-   (public-key :initarg :public-key :initform nil :reader certificate-public-key))
+   (public-key :initarg :public-key :initform nil :reader certificate-public-key)
+   (extensions :initarg :extensions :initform nil :reader certificate-extensions
+               :documentation "Every extension as (oid critical value-octets), in DER order.")
+   (tbs-der :initarg :tbs-der :initform nil :reader certificate-tbs-der
+            :documentation "The TBSCertificate DER: the bytes the signature covers.")
+   (signature :initarg :signature :initform nil :reader certificate-signature
+              :documentation "The signature octets as in the certificate (DER for ECDSA)."))
   (:documentation "Parsed X.509 certificate. CERTIFICATE-DER holds the exact bytes."))
 
 (defmethod print-object ((c certificate) stream)
@@ -91,12 +104,6 @@ with no standard DER yet (the hybrid :x25519-ml-kem-768: the raw key encoding)."
 ;;; ---------------------------------------------------------------------------
 ;;; Backend generics
 ;;; ---------------------------------------------------------------------------
-
-(defgeneric backend-decode-pem (backend octets)
-  (:documentation "→ list of (label . der-octets), one per PEM block in OCTETS."))
-
-(defgeneric backend-encode-pem (backend label der)
-  (:documentation "→ PEM string for DER under LABEL (e.g. \"CERTIFICATE\")."))
 
 (defgeneric backend-load-certificates (backend octets format)
   (:documentation "→ list of CERTIFICATE. FORMAT :pem, :der or :auto."))
@@ -138,50 +145,6 @@ CRYPTO-AUTHENTICATION-ERROR."))
 (defun %unsupported (what)
   (error 'crypto-unsupported
          :message (format nil "~a not implemented — load crypto-backend-openssl" what)))
-
-(defmethod backend-decode-pem ((b crypto-backend) octets)
-  (declare (ignore octets))
-  (%unsupported "decode-pem"))
-
-(defmethod backend-encode-pem ((b crypto-backend) label der)
-  (declare (ignore label der))
-  (%unsupported "encode-pem"))
-
-(defmethod backend-load-certificates ((b crypto-backend) octets format)
-  (declare (ignore octets format))
-  (%unsupported "load-certificate"))
-
-(defmethod backend-load-private-key ((b crypto-backend) octets format password)
-  (declare (ignore octets format password))
-  (%unsupported "load-private-key"))
-
-(defmethod backend-load-public-key ((b crypto-backend) octets format)
-  (declare (ignore octets format))
-  (%unsupported "load-public-key"))
-
-(defmethod backend-encode-private-key ((b crypto-backend) key encoding format password)
-  (declare (ignore key encoding format password))
-  (%unsupported "encode-private-key"))
-
-(defmethod backend-encode-public-key ((b crypto-backend) key encoding)
-  (declare (ignore key encoding))
-  (%unsupported "encode-public-key"))
-
-(defmethod backend-make-certificate ((b crypto-backend) &key &allow-other-keys)
-  (%unsupported "make-certificate"))
-
-(defmethod backend-verify-certificate-signature ((b crypto-backend) certificate public-key)
-  (declare (ignore certificate public-key))
-  (%unsupported "verify-certificate-signature"))
-
-(defmethod backend-load-pkcs12 ((b crypto-backend) octets password)
-  (declare (ignore octets password))
-  (%unsupported "load-pkcs12"))
-
-(defmethod backend-encode-pkcs12 ((b crypto-backend) private-key certificate
-                                  ca-certificates password name)
-  (declare (ignore private-key certificate ca-certificates password name))
-  (%unsupported "encode-pkcs12"))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Facade
@@ -232,14 +195,6 @@ CRYPTO-AUTHENTICATION-ERROR."))
         (invoke-restart r password)
         (error 'crypto-key-error :message "no USE-PASSWORD restart is active"))))
 
-(defun decode-pem (data &key (backend *crypto-backend*))
-  "→ list of (label . der-octets), one per block in DATA (string, octets or pathname)."
-  (backend-decode-pem (%ensure-backend backend) (%input-octets data)))
-
-(defun encode-pem (label der &key (backend *crypto-backend*))
-  "→ PEM string for DER octets under LABEL."
-  (backend-encode-pem (%ensure-backend backend) label (%octets der)))
-
 (defun load-certificates (data &key (format :auto) (backend *crypto-backend*))
   "→ list of CERTIFICATE from a PEM bundle or one DER certificate."
   (backend-load-certificates (%ensure-backend backend) (%input-octets data) format))
@@ -252,9 +207,10 @@ CRYPTO-AUTHENTICATION-ERROR."))
 
 (defun encode-certificate (certificate &key (encoding :pem) (backend *crypto-backend*))
   "ENCODING :pem → string, :der → octets."
+  (declare (ignore backend))
   (ecase encoding
     (:der (certificate-der certificate))
-    (:pem (encode-pem "CERTIFICATE" (certificate-der certificate) :backend backend))))
+    (:pem (%encode-pem "CERTIFICATE" (certificate-der certificate)))))
 
 (defun certificate-fingerprint (certificate &key (algorithm :sha256)
                                                  (backend *crypto-backend*))
@@ -292,13 +248,19 @@ With PASSWORD the result is encrypted PKCS#8 (AES-256-CBC, PBKDF2)."
     (check-type key public-key)
     (backend-encode-public-key (%ensure-backend backend) key encoding)))
 
-(defun make-certificate (&key subject (issuer subject) public-key signing-key
+(defun make-certificate (&key request (subject (and request (csr-subject request)))
+                           (issuer subject)
+                           (public-key (and request (csr-public-key request)))
+                           signing-key
                            serial-number (not-before (get-universal-time))
                            (days 365) (not-after (+ not-before (* days 86400)))
-                           subject-alt-names key-usage extended-key-usage
+                           (subject-alt-names (and request (csr-subject-alt-names request)))
+                           key-usage extended-key-usage
                            ca path-length hash (key-identifiers t)
                            (backend *crypto-backend*))
   "Build an X.509 v3 certificate for PUBLIC-KEY signed by SIGNING-KEY.
+REQUEST: a CSR (from LOAD-CSR); SUBJECT, PUBLIC-KEY and SUBJECT-ALT-NAMES
+default to its own. Check it first with VERIFY-CSR-SIGNATURE.
 SUBJECT: alist ((\"C\" . \"US\") (\"CN\" . \"example.com\")). ISSUER: a name
 alist, or the issuer's CERTIFICATE (gives the authority key identifier too).
 SUBJECT-ALT-NAMES: ((:dns \"x\") (:ip \"127.0.0.1\") (:email \"x\") (:uri \"x\")).
@@ -331,7 +293,8 @@ Ed25519 / Ed448 / ML-DSA / SLH-DSA keys."
   "MAKE-CERTIFICATE with issuer = subject, signed by PRIVATE-KEY itself."
   (check-type private-key private-key)
   (apply #'make-certificate :subject subject :issuer subject
-                            :public-key (private-key-public-key private-key)
+                            :public-key (private-key-public-key
+                                         private-key (getf args :backend *crypto-backend*))
                             :signing-key private-key
                             args))
 

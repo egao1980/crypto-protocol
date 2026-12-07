@@ -6,6 +6,7 @@
            #:crypto-key-error
            #:crypto-unsupported
            #:crypto-error-message
+           #:crypto-error-cause
            #:crypto-format-error
            #:crypto-password-required
            #:crypto-bad-password
@@ -23,6 +24,12 @@
            #:backend-generate-key-pair
            #:make-hasher
            #:make-mac-ctx
+           #:backend-random-bytes
+           #:backend-pbkdf2
+           #:backend-cbc-encrypt
+           #:backend-cbc-decrypt
+           #:backend-pkcs12-kdf
+           #:backend-derive-public-key
            #:update!
            #:finalize
 
@@ -93,6 +100,31 @@
            #:certificate-valid-at-p
            #:certificate-self-issued-p
            #:certificate-fingerprint
+           #:certificate-extensions
+           #:certificate-tbs-der
+           #:certificate-signature
+           #:key-components
+           #:make-private-key
+           #:make-public-key
+           #:ecdsa-raw-to-der
+           #:ecdsa-der-to-raw
+           #:*max-kdf-iterations*
+           #:*pbkdf2-iterations*
+           #:csr
+           #:csr-der
+           #:csr-subject
+           #:csr-subject-string
+           #:csr-public-key
+           #:csr-subject-alt-names
+           #:csr-key-usage
+           #:csr-extended-key-usage
+           #:csr-extensions
+           #:csr-signature-algorithm
+           #:csr-signature-algorithm-oid
+           #:make-csr
+           #:load-csr
+           #:encode-csr
+           #:verify-csr-signature
            #:decode-pem
            #:encode-pem
            #:load-certificate
@@ -107,8 +139,6 @@
            #:verify-certificate-signature
            #:load-pkcs12
            #:encode-pkcs12
-           #:backend-decode-pem
-           #:backend-encode-pem
            #:backend-load-certificates
            #:backend-load-private-key
            #:backend-load-public-key

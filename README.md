@@ -5,8 +5,8 @@ Lispy **CLOS** crypto for [cl-stack](https://github.com/egao1980/cl-stack) — r
 | System | Role | Repo |
 |--------|------|------|
 | `crypto-protocol` (`stack-crypto`) | Digests, HMAC, AEAD, `seal`/`unseal`, **sign/verify** | this repo |
-| `crypto-backend-ironclad` | Default backend | [`egao1980/crypto-backend-ironclad`](https://github.com/egao1980/crypto-backend-ironclad) |
-| `crypto-backend-openssl` | X.509, key files, PKCS#12 (OpenSSL) | [`egao1980/crypto-backend-openssl`](https://github.com/egao1980/crypto-backend-openssl) |
+| `crypto-backend-ironclad` | Default backend (pure Lisp; certificates and key files since 0.4.0) | [`egao1980/crypto-backend-ironclad`](https://github.com/egao1980/crypto-backend-ironclad) |
+| `crypto-backend-openssl` | OpenSSL math, native X.509 overrides, PQ | [`egao1980/crypto-backend-openssl`](https://github.com/egao1980/crypto-backend-openssl) |
 
 Shape targets: **PyCA cryptography** (Fernet/AEAD), **Java JCA**, **OpenSSL EVP**.
 
@@ -32,7 +32,7 @@ explicit `:rsa-pkcs1-sha256` (JWT RS256 — not the recipe default).
 ## X.509 certificates and key files (0.3.0)
 
 Certificates and keys are plain data: the DER bytes plus parsed fields.
-A backend (`crypto-backend-openssl`) parses, builds and encodes them.
+Since 0.5.0 this library parses, builds and encodes them (see below).
 
 ```lisp
 (asdf:load-system "crypto-backend-openssl")
@@ -68,7 +68,7 @@ Errors: `crypto-format-error`, `crypto-password-required`, `crypto-bad-password`
   (stack-crypto:load-private-key #p"key.pem"))
 ```
 
-Not yet: CSRs, JWK, classical signing with OpenSSL keys (egao1980/crypto-protocol issues).
+Not yet: JWK, chain building (egao1980/crypto-protocol issues).
 
 OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.4.0`
 
@@ -112,6 +112,48 @@ Post-quantum (needs a backend that has it, e.g. `crypto-backend-openssl`
 Hybrid KEM keys have no standard DER yet: their `key-encoding` is `:raw`.
 
 Companion: [`secrets-protocol`](https://github.com/egao1980/secrets-protocol).
+
+## Certificates, CSRs, key files and PKCS#12 in Lisp (0.5.0)
+
+Parsing and building moved into this library, on
+[asn1-protocol](https://github.com/egao1980/asn1-protocol) (`asn1-pkix`
+schemas) and encoding-protocol (PEM base64). Backends keep only the math:
+sign / verify, digest, HMAC, PBKDF2, AES-CBC, random bytes, key generation.
+So `crypto-backend-ironclad` loads, builds and verifies certificates on every
+OS; `crypto-backend-openssl` may keep native overrides.
+
+| New | API |
+|-----|-----|
+| CSRs (PKCS#10) | `make-csr` `load-csr` `encode-csr` `verify-csr-signature` `csr-*` readers; `make-certificate :request csr` |
+| Raw fields | `certificate-extensions` (`(oid critical der)`), `certificate-tbs-der`, `certificate-signature` |
+| Keys from numbers | `make-private-key` `make-public-key` `key-components` |
+| ECDSA forms | `ecdsa-raw-to-der` `ecdsa-der-to-raw` (r‖s ↔ DER) |
+| Backend math | `backend-random-bytes` `backend-pbkdf2` `backend-cbc-encrypt` `backend-cbc-decrypt` `backend-pkcs12-kdf` `backend-derive-public-key` |
+| Knobs | `*pbkdf2-iterations*` (100000, for files we encrypt), `*max-kdf-iterations*` (1000000, for files we read; `continue` restart) |
+
+Untrusted input: certificates, keys and bundles are parsed under asn1's
+limits (`asn1:*max-input-length*`, `*max-depth*`, `*max-elements*`). ASN.1 and
+base64 errors come out as `crypto-format-error` with the original in
+`crypto-error-cause`. A fuzz test (6000 mutants of certs, CSRs, keys and
+PKCS#12) checks that only `crypto-error`s come out.
+
+Changed: `certificate-signature-algorithm` is now the asn1 OID name
+(`:sha256-with-rsa-encryption`, `:ecdsa-with-sha384`, `:ml-dsa-65`). The PEM
+generics `backend-decode-pem` / `backend-encode-pem` are gone.
+
+PKCS#12 reads PBES2 (AES-CBC, PBKDF2-HMAC-SHA1/2) and legacy 3DES bags with an
+HMAC-SHA1/2 MAC; it writes what OpenSSL 3 writes (AES-256-CBC, HMAC-SHA256).
+RC2-40 and PBMAC1 are refused with `crypto-unsupported`.
+
+Cross-checks: [Java](tests/java/) (JDK + Bouncy Castle 1.87) is the main
+reference, PyCA the second. `tests/java/run.sh gen` made the fixtures in
+`tests/fixtures/java/` (certificates, CSR, PKCS#8, keytool and KeyStore
+PKCS#12, ML-DSA); the JDK's reading of them and of the Lisp-made files is in
+the `java-gold.sexp` files, and `tests/java/check.sh` (a CI job) re-reads
+them. The real-math checks (MACs, PBKDF2, signatures both ways) run in the
+backend repos.
+
+OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.5.0`
 
 ## License
 

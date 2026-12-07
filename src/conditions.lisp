@@ -1,7 +1,10 @@
 (in-package #:crypto-protocol)
 
 (define-condition crypto-error (error)
-  ((message :initarg :message :reader crypto-error-message :initform nil))
+  ((message :initarg :message :reader crypto-error-message :initform nil)
+   (cause :initarg :cause :reader crypto-error-cause :initform nil
+          :documentation "The condition this one wraps (an ASN1-ERROR, an
+ENCODING-ERROR, ...), or NIL."))
   (:report (lambda (c s)
              (format s "crypto error~@[: ~a~]" (crypto-error-message c)))))
 
@@ -17,7 +20,10 @@
 (define-condition crypto-format-error (crypto-error) ()
   (:report (lambda (c s)
              (format s "malformed crypto input~@[: ~a~]" (crypto-error-message c))))
-  (:documentation "PEM / DER / PKCS input that does not parse."))
+  (:documentation "PEM / DER / PKCS input that does not parse. CRYPTO-ERROR-CAUSE
+holds the ASN1-ERROR or ENCODING-ERROR underneath, when there is one; its
+restarts (e.g. CONTINUE for an ASN1-DER-VIOLATION) stay active while handlers
+for this condition run."))
 
 (define-condition crypto-password-required (crypto-key-error) ()
   (:report (lambda (c s)
