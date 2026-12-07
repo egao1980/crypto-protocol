@@ -6,6 +6,7 @@ Lispy **CLOS** crypto for [cl-stack](https://github.com/egao1980/cl-stack) — r
 |--------|------|------|
 | `crypto-protocol` (`stack-crypto`) | Digests, HMAC, AEAD, `seal`/`unseal`, **sign/verify** | this repo |
 | `crypto-backend-ironclad` | Default backend | [`egao1980/crypto-backend-ironclad`](https://github.com/egao1980/crypto-backend-ironclad) |
+| `crypto-backend-openssl` | X.509, key files, PKCS#12 (OpenSSL) | [`egao1980/crypto-backend-openssl`](https://github.com/egao1980/crypto-backend-openssl) |
 
 Shape targets: **PyCA cryptography** (Fernet/AEAD), **Java JCA**, **OpenSSL EVP**.
 
@@ -28,7 +29,48 @@ explicit `:rsa-pkcs1-sha256` (JWT RS256 — not the recipe default).
 
 `verify` fails closed (`crypto-authentication-error`).
 
-OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.2.0`
+## X.509 certificates and key files (0.3.0)
+
+Certificates and keys are plain data: the DER bytes plus parsed fields.
+A backend (`crypto-backend-openssl`) parses, builds and encodes them.
+
+```lisp
+(asdf:load-system "crypto-backend-openssl")
+
+(let* ((key  (stack-crypto:load-private-key #p"key.pem" :password "secret"))
+       (cert (stack-crypto:load-certificate #p"cert.pem")))
+  (stack-crypto:certificate-subject-string cert)    ; "CN=example.com,O=Acme,C=US"
+  (stack-crypto:certificate-dns-names cert)         ; ("example.com" "www.example.com")
+  (stack-crypto:certificate-fingerprint cert)       ; SHA-256 octets
+  (stack-crypto:encode-private-key key :password "new")) ; encrypted PKCS#8 PEM
+
+(let ((key (stack-crypto:generate-key-pair :ec)))
+  (stack-crypto:make-self-signed-certificate
+   key :subject '(("CN" . "localhost"))
+       :subject-alt-names '((:dns "localhost") (:ip "127.0.0.1"))
+       :days 30))
+```
+
+| Area | API |
+|------|-----|
+| PEM | `decode-pem` `encode-pem` |
+| Certificates | `load-certificate(s)` `encode-certificate` `certificate-*` readers, `certificate-fingerprint` `certificate-valid-at-p` `verify-certificate-signature` |
+| Build | `make-certificate` (`:issuer` a name or the CA certificate) `make-self-signed-certificate` |
+| Keys | `load-private-key` (PKCS#8 plain / encrypted, PKCS#1, SEC1; PEM or DER) `load-public-key` `encode-private-key` (`:pkcs8` / `:traditional`) `encode-public-key` |
+| PKCS#12 | `load-pkcs12` → `(values key cert extra-certs)`, `encode-pkcs12` |
+
+Errors: `crypto-format-error`, `crypto-password-required`, `crypto-bad-password`.
+`load-private-key` and `load-pkcs12` offer a `use-password` restart:
+
+```lisp
+(handler-bind ((stack-crypto:crypto-password-required
+                 (lambda (c) (stack-crypto:use-password (ask-user) c))))
+  (stack-crypto:load-private-key #p"key.pem"))
+```
+
+Not yet: CSRs, JWK, signing with OpenSSL keys (egao1980/crypto-protocol issues).
+
+OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.3.0`
 
 Companion: [`secrets-protocol`](https://github.com/egao1980/secrets-protocol).
 
