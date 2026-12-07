@@ -300,9 +300,12 @@ with :cause, signalled while the original restarts are still active."
     (:ecdsa-with-sha512 :ecdsa :sha512)))
 
 (defparameter +ecdsa-algorithms+
-  '(((:p-256 :sha256) . :ecdsa-p256-sha256)
-    ((:p-384 :sha384) . :ecdsa-p384-sha384)
-    ((:p-521 :sha512) . :ecdsa-p521-sha512)))
+  ;; ((curve hash) . sign keyword). Certificates may pair any curve with any
+  ;; SHA hash (a P-384 CA signing with SHA-256 is common), so all pairs.
+  (loop for (curve tag) in '((:p-256 "P256") (:p-384 "P384") (:p-521 "P521"))
+        nconc (loop for hash in '(:sha1 :sha224 :sha256 :sha384 :sha512)
+                    collect (cons (list curve hash)
+                                  (intern (format nil "ECDSA-~a-~a" tag hash) :keyword)))))
 
 (defun %pss-hash (params)
   "Hash of RSASSA-PSS PARAMS (a node) when it is a form SIGN can do: MGF1 with

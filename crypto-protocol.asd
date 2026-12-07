@@ -1,5 +1,5 @@
 (defsystem "crypto-protocol"
-  :version "0.5.0"
+  :version "0.5.1"
   :description "CLOS crypto protocol for cl-stack (recipes, hazmat AEAD/digest/HMAC/sign, X.509, CSRs, key files and PKCS#12 in pure Lisp on asn1-protocol, PQ KEM and signatures)"
   :author "egao1980"
   :license "MIT"

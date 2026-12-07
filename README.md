@@ -153,7 +153,10 @@ the `java-gold.sexp` files, and `tests/java/check.sh` (a CI job) re-reads
 them. The real-math checks (MACs, PBKDF2, signatures both ways) run in the
 backend repos.
 
-OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.5.0`
+0.5.1: ECDSA certificates may pair any curve with any SHA hash (a P-384 CA
+signing with SHA-256): sign keywords `:ecdsa-p384-sha256` and so on.
+
+OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.5.1`
 
 ## License
 

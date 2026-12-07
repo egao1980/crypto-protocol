@@ -109,3 +109,19 @@
       (multiple-value-bind (k c extra)
           (crypto-protocol:load-pkcs12 (crypto-protocol:encode-pkcs12 :ca-certificates (list ca)))
         (ok (null k)) (ok (null c)) (ok (= 1 (length extra)))))))
+
+(deftest ecdsa-curve-and-hash-may-differ
+  "A P-384 CA may sign with SHA-256: the scheme is :ecdsa-p384-sha256."
+  (with-fake
+    (multiple-value-bind (ca leaf ca-key) (%ca-and-leaf)
+      (declare (ignore leaf))
+      (let ((cert (crypto-protocol:make-certificate
+                   :subject '(("CN" . "mixed.test")) :issuer ca :hash :sha256
+                   :public-key (crypto-protocol:private-key-public-key ca-key)
+                   :signing-key ca-key)))
+        (ok (eq :ecdsa-with-sha256 (crypto-protocol:certificate-signature-algorithm cert)))
+        (ok (crypto-protocol:verify-certificate-signature cert ca))
+        (ok (eq :ecdsa-p384-sha256
+                (crypto-protocol::%signature-scheme
+                 (list :algorithm (crypto-protocol:certificate-signature-algorithm-oid cert))
+                 (crypto-protocol:private-key-public-key ca-key))))))))
