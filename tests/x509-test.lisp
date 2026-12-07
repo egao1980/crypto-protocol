@@ -41,15 +41,18 @@
     (ok (signals (crypto-protocol:load-private-key "x")
                  'crypto-protocol:crypto-error))))
 
-(deftest x509-unsupported-by-default
+(deftest x509-in-the-protocol
+  "Since 0.5.0 parsing is pure Lisp: a bare backend refuses bad input as a format error."
   (let ((crypto-protocol:*crypto-backend*
-          (make-instance 'crypto-protocol:crypto-backend)))
+          (make-instance (quote crypto-protocol:crypto-backend))))
     (ok (signals (crypto-protocol:load-certificate (%octets* 48 0))
-                 'crypto-protocol:crypto-unsupported))
-    (ok (signals (crypto-protocol:decode-pem "-----BEGIN X-----")
-                 'crypto-protocol:crypto-unsupported))
+                 (quote crypto-protocol:crypto-format-error)))
+    (ok (null (crypto-protocol:decode-pem "-----BEGIN X")))
     (ok (signals (crypto-protocol:load-pkcs12 (%octets* 48 0))
-                 'crypto-protocol:crypto-unsupported))))
+                 (quote crypto-protocol:crypto-format-error)))
+    (ok (signals (crypto-protocol:sign (%octets* 1) :key (%octets* 1) :algorithm :ed25519)
+                 (quote crypto-protocol:crypto-unsupported))
+        "math stays in the backend")))
 
 (deftest conditions-hierarchy
   (ok (subtypep 'crypto-protocol:crypto-format-error 'crypto-protocol:crypto-error))
