@@ -15,7 +15,11 @@
   ((der :initarg :der :reader key-der
         :documentation "Private: PKCS#8 PrivateKeyInfo DER. Public: SubjectPublicKeyInfo DER.")
    (algorithm :initarg :algorithm :reader key-algorithm
-              :documentation ":rsa :ec :ed25519 :ed448 :x25519 :x448 :dsa :rsa-pss")
+              :documentation ":rsa :ec :ed25519 :ed448 :x25519 :x448 :dsa :rsa-pss,
+post-quantum :ml-kem-512/768/1024 :x25519-ml-kem-768 :ml-dsa-44/65/87 :slh-dsa-*")
+   (encoding :initarg :encoding :initform :der :reader key-encoding
+             :documentation ":der (PKCS#8 / SubjectPublicKeyInfo), or :raw for algorithms
+with no standard DER yet (the hybrid :x25519-ml-kem-768: the raw key encoding).")
    (size :initarg :size :initform nil :reader key-size
          :documentation "Key size in bits.")
    (curve :initarg :curve :initform nil :reader key-curve
@@ -292,13 +296,15 @@ With PASSWORD the result is encrypted PKCS#8 (AES-256-CBC, PBKDF2)."
                            serial-number (not-before (get-universal-time))
                            (days 365) (not-after (+ not-before (* days 86400)))
                            subject-alt-names key-usage extended-key-usage
-                           ca path-length (hash :sha256) (key-identifiers t)
+                           ca path-length hash (key-identifiers t)
                            (backend *crypto-backend*))
   "Build an X.509 v3 certificate for PUBLIC-KEY signed by SIGNING-KEY.
 SUBJECT: alist ((\"C\" . \"US\") (\"CN\" . \"example.com\")). ISSUER: a name
 alist, or the issuer's CERTIFICATE (gives the authority key identifier too).
 SUBJECT-ALT-NAMES: ((:dns \"x\") (:ip \"127.0.0.1\") (:email \"x\") (:uri \"x\")).
-SERIAL-NUMBER NIL → random. HASH is ignored for Ed25519 / Ed448 keys."
+SERIAL-NUMBER NIL → random. HASH NIL → CERTIFICATE-HASH-FOR-KEY of SIGNING-KEY
+(SHA-384 for P-384, SHA-512 for P-521, else SHA-256). HASH is ignored for
+Ed25519 / Ed448 / ML-DSA / SLH-DSA keys."
   (unless subject
     (error 'crypto-error :message "make-certificate requires :subject"))
   (check-type public-key public-key)
@@ -317,7 +323,8 @@ SERIAL-NUMBER NIL → random. HASH is ignored for Ed25519 / Ed448 keys."
                             :key-usage key-usage
                             :extended-key-usage extended-key-usage
                             :ca ca :path-length path-length
-                            :hash hash :key-identifiers key-identifiers))
+                            :hash (or hash (certificate-hash-for-key signing-key))
+                            :key-identifiers key-identifiers))
 
 (defun make-self-signed-certificate (private-key &rest args &key subject
                                      &allow-other-keys)

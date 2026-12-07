@@ -37,6 +37,31 @@
            #:verify
            #:generate-key-pair
 
+           ;; Defaults (2026-12) and post-quantum
+           #:*default-ec-curve*
+           #:*default-rsa-bits*
+           #:*minimum-rsa-bits*
+           #:*default-kem-algorithm*
+           #:*default-pq-signature-algorithm*
+           #:crypto-weak-key
+           #:crypto-weak-key-algorithm
+           #:crypto-weak-key-bits
+           #:crypto-weak-key-minimum
+           #:signature-algorithm-for-key
+           #:certificate-hash-for-key
+           #:+kem-algorithms+
+           #:+ml-dsa-algorithms+
+           #:+slh-dsa-algorithms+
+           #:kem-algorithm-p
+           #:pq-signature-algorithm-p
+           #:generate-kem-key-pair
+           #:kem-encapsulate
+           #:kem-decapsulate
+           #:backend-generate-kem-key-pair
+           #:backend-kem-encapsulate
+           #:backend-kem-decapsulate
+           #:key-encoding
+
            ;; X.509 / key files
            #:crypto-key
            #:private-key

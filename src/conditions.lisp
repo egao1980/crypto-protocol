@@ -30,3 +30,14 @@ LOAD-PRIVATE-KEY and LOAD-PKCS12 offer the USE-PASSWORD restart."))
              (format s "wrong password~@[: ~a~]" (crypto-error-message c))))
   (:documentation "Encrypted key or bundle did not decrypt with the password given.
 LOAD-PRIVATE-KEY and LOAD-PKCS12 offer the USE-PASSWORD restart."))
+
+(define-condition crypto-weak-key (crypto-key-error)
+  ((algorithm :initarg :algorithm :initform nil :reader crypto-weak-key-algorithm)
+   (bits :initarg :bits :reader crypto-weak-key-bits)
+   (minimum :initarg :minimum :reader crypto-weak-key-minimum))
+  (:report (lambda (c s)
+             (format s "~@[~s ~]key of ~d bits is below the ~d-bit minimum for new keys"
+                     (crypto-weak-key-algorithm c) (crypto-weak-key-bits c)
+                     (crypto-weak-key-minimum c))))
+  (:documentation "A new key would be weaker than the policy floor (*MINIMUM-RSA-BITS*).
+GENERATE-KEY-PAIR offers CONTINUE (make the key anyway) and USE-VALUE (other bits)."))
