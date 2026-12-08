@@ -4,7 +4,7 @@
 ;;; The fallback when no backend is set: with *CRYPTO-BACKEND* NIL,
 ;;; DIGEST / HMAC / MAKE-HASHER / MAKE-MAC-CTX still do :sha256. A loaded
 ;;; backend (ironclad, openssl) takes over, as it binds *CRYPTO-BACKEND*.
-;;; :sha512 is in sha512.lisp; other algorithms still need a backend.
+;;; :sha512 is in sha512.lisp, :sha1 in sha1.lisp; others need a backend.
 ;;; Arithmetic: (unsigned-byte 32) with declared types; fixnum-declared
 ;;; sums where fixnums hold 2^58 (ECL then open-codes them).
 
@@ -213,7 +213,7 @@ place; any other octet vector is copied first."
 (defun %no-backend (algorithm)
   (error 'crypto-error
          :message (format nil "*crypto-backend* is nil — load a crypto-backend-* system ~
-(built in without one: :sha256 and :sha512, not ~s)" algorithm)))
+(built in without one: :sha256, :sha512 and :sha1, not ~s)" algorithm)))
 
 (defmethod backend-digest ((backend null) algorithm data &key start end)
   (declare (ignore data start end))
