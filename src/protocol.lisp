@@ -7,7 +7,9 @@
   (:documentation "Base class for crypto-protocol backends."))
 
 (defvar *crypto-backend* nil
-  "Current crypto backend. Set by loading crypto-backend-* .")
+  "Current crypto backend. Set by loading crypto-backend-* . When NIL, :sha256
+digests and HMACs use the built-in pure-Lisp code (sha256.lisp); a set
+backend always takes over.")
 
 (defconstant +seal-key-length+ 32)
 (defconstant +seal-nonce-length+ 12)
@@ -63,10 +65,12 @@ on a bad signature (fail closed)."))
   (:documentation "→ (values private-key public-key) for ALGORITHM."))
 
 (defgeneric make-hasher (backend algorithm)
-  (:documentation "Incremental digest context."))
+  (:documentation "Incremental digest context. BACKEND NIL: the built-in one
+(:sha256 only)."))
 
 (defgeneric make-mac-ctx (backend algorithm key)
-  (:documentation "Incremental MAC context."))
+  (:documentation "Incremental MAC context. BACKEND NIL: the built-in one
+(:sha256 only, HMAC-SHA256)."))
 
 (defgeneric update! (ctx data &key start end)
   (:documentation "Feed DATA into hasher/MAC context. Returns CTX."))
@@ -95,14 +99,17 @@ on a bad signature (fail closed)."))
 
 (defun digest (data &key (algorithm :sha256) (backend *crypto-backend*)
                       (start 0) end)
-  "One-shot digest. Default ALGORITHM :sha256."
-  (backend-digest (%ensure-backend backend) algorithm (%octets data)
+  "One-shot digest. Default ALGORITHM :sha256. With no backend (BACKEND and
+*CRYPTO-BACKEND* NIL) :sha256 uses the built-in pure-Lisp SHA-256; a set
+backend always takes over."
+  (backend-digest backend algorithm (%octets data)
                   :start start :end end))
 
 (defun hmac (key data &key (algorithm :sha256) (backend *crypto-backend*)
                     (start 0) end)
-  "One-shot HMAC. Default ALGORITHM :sha256 (HMAC-SHA256)."
-  (backend-hmac (%ensure-backend backend) algorithm (%octets key) (%octets data)
+  "One-shot HMAC. Default ALGORITHM :sha256 (HMAC-SHA256). With no backend
+:sha256 uses the built-in HMAC-SHA256; a set backend always takes over."
+  (backend-hmac backend algorithm (%octets key) (%octets data)
                 :start start :end end))
 
 (defun aead-encrypt (plaintext &key key (algorithm :aes-gcm) nonce aad

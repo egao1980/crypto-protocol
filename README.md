@@ -4,7 +4,7 @@ Lispy **CLOS** crypto for [cl-stack](https://github.com/egao1980/cl-stack) — r
 
 | System | Role | Repo |
 |--------|------|------|
-| `crypto-protocol` (`stack-crypto`) | Digests, HMAC, AEAD, `seal`/`unseal`, **sign/verify** | this repo |
+| `crypto-protocol` (`stack-crypto`) | Digests, HMAC (SHA-256 built in), AEAD, `seal`/`unseal`, **sign/verify** | this repo |
 | `crypto-backend-ironclad` | Default backend (pure Lisp; certificates and key files since 0.4.0) | [`egao1980/crypto-backend-ironclad`](https://github.com/egao1980/crypto-backend-ironclad) |
 | `crypto-backend-openssl` | OpenSSL math, native X.509 overrides, PQ | [`egao1980/crypto-backend-openssl`](https://github.com/egao1980/crypto-backend-openssl) |
 
@@ -156,7 +156,38 @@ backend repos.
 0.5.1: ECDSA certificates may pair any curve with any SHA hash (a P-384 CA
 signing with SHA-256): sign keywords `:ecdsa-p384-sha256` and so on.
 
-OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.5.1`
+## Built-in SHA-256 and HMAC-SHA256 (0.6.0)
+
+SHA-256 and HMAC-SHA256 work with no backend loaded. They are pure Lisp
+(`(unsigned-byte 32)` arithmetic) and run on SBCL, CCL, ECL and ABCL.
+
+```lisp
+(asdf:load-system "crypto-protocol")          ; no backend
+(stack-crypto:digest octets)                  ; SHA-256, 32 octets
+(stack-crypto:hmac key octets)                ; HMAC-SHA256
+(let ((h (stack-crypto:make-hasher nil :sha256)))  ; incremental
+  (stack-crypto:update! h chunk :start 0 :end n)
+  (stack-crypto:finalize h))
+```
+
+Which one runs:
+
+- A backend in `*crypto-backend*` (or `:backend`) always takes over: once
+  `crypto-backend-ironclad` or `-openssl` is loaded, it does the hashing.
+- With no backend (`*crypto-backend*` NIL, or `:backend nil`), `:sha256`
+  uses the built-in code. A NIL backend for `make-hasher` / `make-mac-ctx`
+  means the built-in one too.
+- Other algorithms (`:sha512`, `:sha1`, ...) still need a backend and signal
+  `crypto-error` without one. No other built-in algorithms are planned.
+
+Tests: all NIST CAVP SHA-256 vectors (ShortMsg, LongMsg, Monte Carlo) and
+HMAC `[L=32]` vectors (`tests/fixtures/nist/`), plus 80 random inputs whose
+digests and MACs come from the JDK and Bouncy Castle
+(`tests/fixtures/sha256/gold.sexp`, made by `tests/java/run.sh digest`; the
+CI job re-checks them, and `check-python.py` checks them against Python
+`hashlib`). Speed matches the copy that cl-stack-pathlib carried.
+
+OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.6.0`
 
 ## License
 
