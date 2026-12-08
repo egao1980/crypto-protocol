@@ -4,7 +4,7 @@ Lispy **CLOS** crypto for [cl-stack](https://github.com/egao1980/cl-stack) — r
 
 | System | Role | Repo |
 |--------|------|------|
-| `crypto-protocol` (`stack-crypto`) | Digests, HMAC (SHA-256 and SHA-512 built in), AEAD, `seal`/`unseal`, **sign/verify** | this repo |
+| `crypto-protocol` (`stack-crypto`) | Digests, HMAC (SHA-256, SHA-512 and SHA-1 built in), AEAD, `seal`/`unseal`, **sign/verify** | this repo |
 | `crypto-backend-ironclad` | Default backend (pure Lisp; certificates and key files since 0.4.0) | [`egao1980/crypto-backend-ironclad`](https://github.com/egao1980/crypto-backend-ironclad) |
 | `crypto-backend-openssl` | OpenSSL math, native X.509 overrides, PQ | [`egao1980/crypto-backend-openssl`](https://github.com/egao1980/crypto-backend-openssl) |
 
@@ -177,8 +177,9 @@ Which one runs:
 - With no backend (`*crypto-backend*` NIL, or `:backend nil`), `:sha256`
   uses the built-in code. A NIL backend for `make-hasher` / `make-mac-ctx`
   means the built-in one too.
-- Other algorithms (`:sha384`, `:sha1`, ...) still need a backend and signal
-  `crypto-error` without one. `:sha512` is built in since 0.7.0 (below).
+- Other algorithms (`:sha384`, `:sha224`, ...) still need a backend and signal
+  `crypto-error` without one. `:sha512` is built in since 0.7.0, `:sha1`
+  since 0.8.0 (below).
 
 Tests: all NIST CAVP SHA-256 vectors (ShortMsg, LongMsg, Monte Carlo) and
 HMAC `[L=32]` vectors (`tests/fixtures/nist/`), plus 80 random inputs whose
@@ -223,7 +224,28 @@ from the JDK and Bouncy Castle (`tests/fixtures/sha512/gold.sexp`, made by
 against Python `hashlib`). crypto-backend-ironclad's tests check that
 ironclad gives the same digests.
 
-OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.7.1`
+## Built-in SHA-1 and HMAC-SHA1 (0.8.0)
+
+`:sha1` works with no backend too, same rules as `:sha256`:
+
+```lisp
+(stack-crypto:digest octets :algorithm :sha1)    ; 20 octets
+(stack-crypto:hmac key octets :algorithm :sha1)  ; HMAC-SHA1
+(stack-crypto:make-hasher nil :sha1)             ; incremental
+```
+
+SHA-1 is for interop only: cache keys (the AWS SSO token cache file name),
+git object ids, HMAC-SHA1 for TOTP / HOTP, legacy PKCS#12 MACs. It is not
+collision resistant: never use it for signatures or new integrity checks.
+
+Tests: all NIST CAVP SHA-1 vectors (ShortMsg, LongMsg, Monte Carlo), HMAC
+`[L=20]` vectors, the FIPS 180 million-`a` message, RFC 2202 and RFC 6238
+cases, plus 80 random inputs whose digests and MACs come from the JDK and
+Bouncy Castle (`tests/fixtures/sha1/gold.sexp`, made by
+`tests/java/run.sh digest INPUTS sha1`; `check-python.py` checks them
+against Python `hashlib` and PyCA).
+
+OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.8.0`
 
 ## License
 

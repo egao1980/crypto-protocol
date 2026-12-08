@@ -147,7 +147,7 @@ starting SKEW steps into the cycle."
                                             (map '(vector (unsigned-byte 8)) #'char-code
                                                  "what do ya want for nothing?")))))
     (ok (signals (crypto-protocol:digest abc :algorithm :sha384) 'crypto-protocol:crypto-error))
-    (ok (signals (crypto-protocol:hmac abc abc :algorithm :sha1) 'crypto-protocol:crypto-error))
+    (ok (signals (crypto-protocol:hmac abc abc :algorithm :sha384) 'crypto-protocol:crypto-error))
     (ok (signals (crypto-protocol:make-hasher nil :md5) 'crypto-protocol:crypto-error))
     (ok (signals (crypto-protocol:digest abc :start 2 :end 9) 'crypto-protocol:crypto-error))
     (let ((h (crypto-protocol:make-hasher nil :sha256)))
