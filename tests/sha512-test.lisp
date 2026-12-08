@@ -142,7 +142,8 @@ runs only one of them in DIGEST)."
         (dotimes (i 140) (setf (aref block i) (random 256 state)))
         (let ((h64 (copy-seq h))
               (h32 (copy-seq h)))
-          (crypto-protocol::%sha512-block64 h64 block off)
+          (crypto-protocol::%sha512-block64
+           h64 (make-array 80 :element-type '(unsigned-byte 64)) block off)
           (crypto-protocol::%sha512-block32
            h32 (make-array 160 :element-type '(unsigned-byte 32)) block off)
           (unless (equalp h64 h32) (incf bad)))))

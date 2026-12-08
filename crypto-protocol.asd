@@ -4,7 +4,8 @@
   :author "egao1980"
   :license "MIT"
   :depends-on ((:version "asn1-protocol" "0.1.0") "encoding-protocol"
-               (:version "ip-protocol" "0.1.1"))
+               (:version "ip-protocol" "0.1.1")
+               #+sbcl "sb-rotate-byte")
   :serial t
   :pathname "src"
   :components ((:file "package")

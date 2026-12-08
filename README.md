@@ -202,14 +202,19 @@ Two compression functions give the same results. SBCL (64-bit) uses
 `(unsigned-byte 32)` halves: there 64-bit words are bignums, and the u64
 code ran about 100x slower. A test checks the two against each other.
 
+0.7.0 also makes SHA-256 faster on SBCL (rotations through the
+`sb-rotate-byte` contrib, one instruction on x86-64 and arm64; fewer masks).
+It is now within ~5% of ironclad's SHA-256, and SHA-512 is ~1.7x faster
+than ironclad's.
+
 Speed on an M-series Mac, MiB/s, streaming 1 MiB chunks:
 
 | Lisp | SHA-256 | SHA-512 |
 |------|--------:|--------:|
-| SBCL 2.6 | 142 | 328 |
-| CCL 1.14 | 126 | 55 |
+| SBCL 2.6 | 197 (0.6.0: 138; ironclad 213) | 408 (ironclad 240) |
+| CCL 1.14 | 155 | 55 |
 | ECL | 122 | 30 |
-| ABCL 1.9 | 22 | 7 |
+| ABCL 1.9 | 22 | 9 |
 
 Tests: all NIST CAVP SHA-512 vectors (ShortMsg, LongMsg, Monte Carlo) and
 HMAC `[L=64]` vectors, plus 80 random inputs whose digests and MACs come

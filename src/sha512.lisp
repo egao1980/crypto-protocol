@@ -64,29 +64,34 @@ UPDATE!, finish with FINALIZE (64 octets, once)."
        :type (simple-array (unsigned-byte 8) (128)))
   (fill 0 :type (integer 0 128))
   (count 0 :type unsigned-byte)
-  (w (make-array 160 :element-type '(unsigned-byte 32))
-     :type (simple-array (unsigned-byte 32) (160)))
+  ;; message schedule scratch for %SHA512-COMPRESS
+  (w #+(and sbcl 64-bit) (make-array 80 :element-type '(unsigned-byte 64))
+     #-(and sbcl 64-bit) (make-array 160 :element-type '(unsigned-byte 32))
+     :type #+(and sbcl 64-bit) (simple-array (unsigned-byte 64) (80))
+           #-(and sbcl 64-bit) (simple-array (unsigned-byte 32) (160)))
   (done nil :type boolean))
 
-(defun %sha512-block64 (h block offset)
+(defun %sha512-block64 (h w block offset)
   "Compress the 128 octets of BLOCK starting at OFFSET into H (16 halves),
-with (unsigned-byte 64) words."
+with (unsigned-byte 64) words; W is scratch."
   (declare (type (simple-array (unsigned-byte 32) (16)) h)
+           (type (simple-array (unsigned-byte 64) (80)) w)
            (type %octet-buffer block)
            (type (integer 0 #.(- array-dimension-limit 128)) offset)
            (optimize speed (safety 0)))
-  (let ((w (make-array 80 :element-type '(unsigned-byte 64))))
-    (declare (dynamic-extent w))
+  (progn
     (macrolet ((wrap (form) `(the %u64 (logand #xffffffffffffffff ,form)))
                (shr (x n) `(the %u64 (ash (the %u64 ,x) ,(- n))))
                (rotr (x n)
-                 `(the %u64 (logior (wrap (ash (the %u64 ,x) ,(- 64 n))) (shr ,x ,n))))
+                 #+sbcl `(the %u64 (sb-rotate-byte:rotate-byte ,(- n) (byte 64 0) (the %u64 ,x)))
+                 #-sbcl `(the %u64 (logior (wrap (ash (the %u64 ,x) ,(- 64 n))) (shr ,x ,n))))
                (xor3 (a b c) `(the %u64 (logxor (the %u64 (logxor ,a ,b)) ,c)))
                (u64+ (&rest xs)
                  (reduce (lambda (a b) `(wrap (+ (the %u64 ,a) (the %u64 ,b)))) xs))
                (hget (i) `(the %u64 (logior (wrap (ash (aref h ,(* 2 i)) 32)) (aref h ,(1+ (* 2 i))))))
                (hadd (i x)
                  `(let ((v (u64+ (hget ,i) ,x)))
+                    (declare (type %u64 v))
                     (setf (aref h ,(* 2 i)) (ldb (byte 32 32) v)
                           (aref h ,(1+ (* 2 i))) (ldb (byte 32 0) v)))))
       (dotimes (i 16)
@@ -220,7 +225,7 @@ each 64-bit word as (hi, lo) (unsigned-byte 32) halves; W is scratch."
 
 (defmacro %sha512-compress (h w block offset)
   "The compression function that is fast on this Lisp."
-  #+(and sbcl 64-bit) `(progn ,w (%sha512-block64 ,h ,block ,offset))
+  #+(and sbcl 64-bit) `(%sha512-block64 ,h ,w ,block ,offset)
   #-(and sbcl 64-bit) `(%sha512-block32 ,h ,w ,block ,offset))
 
 (defun %sha512-update (state octets start end)
