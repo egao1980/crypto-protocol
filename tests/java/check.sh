@@ -15,6 +15,13 @@ check() { # gold-file dir globs...
   if ! diff -u "$fx/$dir/$gold" "$out"; then status=1; fi
   rm -f "$out"
 }
+check_digest() { # gold-file inputs-file (both in fixtures/sha256)
+  local out; out="$(mktemp)"
+  "$here/run.sh" digest "$fx/sha256/$2" > "$out"
+  if [ "${update:-}" = 1 ]; then mv "$out" "$fx/sha256/$1"; return; fi
+  if ! diff -u "$fx/sha256/$1" "$out"; then status=1; fi
+  rm -f "$out"
+}
 [ "${1:-}" = --update ] && update=1
 . "$here/sets.sh"
 exit $status
