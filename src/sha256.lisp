@@ -4,7 +4,7 @@
 ;;; The fallback when no backend is set: with *CRYPTO-BACKEND* NIL,
 ;;; DIGEST / HMAC / MAKE-HASHER / MAKE-MAC-CTX still do :sha256. A loaded
 ;;; backend (ironclad, openssl) takes over, as it binds *CRYPTO-BACKEND*.
-;;; Other algorithms still need a backend.
+;;; :sha512 is in sha512.lisp; other algorithms still need a backend.
 ;;; Arithmetic: (unsigned-byte 32) with declared types; fixnum-declared
 ;;; sums where fixnums hold 2^58 (ECL then open-codes them).
 
@@ -41,8 +41,12 @@ UPDATE!, finish with FINALIZE (32 octets, once)."
   (done nil :type boolean))
 
 (defmacro %u32-op (form)
-  "FORM, a fixnum expression over u32 operands (a sum of two, a shift left
-by < 32), declared so where fixnums are wide enough; elsewhere FORM as is."
+  "FORM, an expression over u32 operands below 2^63 (a sum of a few, a shift
+left by < 32), declared so where the Lisp can keep it unboxed: an untagged
+machine word on SBCL 64-bit, a fixnum where fixnums are wide enough;
+elsewhere FORM as is."
+  #+(and sbcl 64-bit) `(the (unsigned-byte 64) ,form)
+  #-(and sbcl 64-bit)
   (if (>= most-positive-fixnum (expt 2 58)) `(the fixnum ,form) form))
 
 (defun %sha256-block (h w block offset)
@@ -53,12 +57,21 @@ by < 32), declared so where fixnums are wide enough; elsewhere FORM as is."
            (type (integer 0 #.(- array-dimension-limit 64)) offset)
            (optimize speed (safety 0)))
   (macrolet ((shr (x n) `(the %u32 (ash (the %u32 ,x) ,(- n))))
+             ;; SBCL: sb-rotate-byte, one rotate instruction on x86-64 and arm64
              (rotr (x n)
+               #+sbcl `(the %u32 (sb-rotate-byte:rotate-byte ,(- n) (byte 32 0) (the %u32 ,x)))
+               #-sbcl
                `(the %u32 (logior (the %u32 (logand #xffffffff (%u32-op (ash (the %u32 ,x) ,(- 32 n)))))
                                   (shr ,x ,n))))
              (xor3 (a b c) `(the %u32 (logxor (the %u32 (logxor ,a ,b)) ,c)))
+             ;; one mask for the whole sum: at most 5 terms, < 2^35
              (u32+ (&rest xs)
-               (reduce (lambda (a b) `(the %u32 (logand #xffffffff (%u32-op (+ (the %u32 ,a) (the %u32 ,b)))))) xs)))
+               `(the %u32 (logand #xffffffff
+                                  ,(reduce (lambda (a b) `(%u32-op (+ ,a (the %u32 ,b))))
+                                           (cons `(the %u32 ,(first xs)) (rest xs))))))
+             ;; ROTR(X,R1) ^ ROTR(X,R2) ^ ROTR(X,R3), and ROTR ^ ROTR ^ SHR
+             (sig (x r1 r2 r3) `(xor3 (rotr ,x ,r1) (rotr ,x ,r2) (rotr ,x ,r3)))
+             (ssig (x r1 r2 n) `(xor3 (rotr ,x ,r1) (rotr ,x ,r2) (shr ,x ,n))))
     (dotimes (i 16)
       (let ((j (+ offset (* 4 i))))
         (declare (type fixnum j))
@@ -70,8 +83,8 @@ by < 32), declared so where fixnums are wide enough; elsewhere FORM as is."
     (loop for i of-type (integer 16 64) from 16 below 64
           do (let* ((w15 (aref w (- i 15)))
                     (w2 (aref w (- i 2)))
-                    (s0 (xor3 (rotr w15 7) (rotr w15 18) (shr w15 3)))
-                    (s1 (xor3 (rotr w2 17) (rotr w2 19) (shr w2 10))))
+                    (s0 (ssig w15 7 18 3))
+                    (s1 (ssig w2 17 19 10)))
                (declare (type %u32 w15 w2 s0 s1))
                (setf (aref w i) (u32+ (aref w (- i 16)) s0 (aref w (- i 7)) s1))))
     (let ((k +sha256-k+)
@@ -80,14 +93,12 @@ by < 32), declared so where fixnums are wide enough; elsewhere FORM as is."
       (declare (type (simple-array (unsigned-byte 32) (64)) k)
                (type %u32 a b c d e f g hh))
       (dotimes (i 64)
-        (let* ((s1 (xor3 (rotr e 6) (rotr e 11) (rotr e 25)))
-               (ch (the %u32 (logxor (the %u32 (logand e f))
-                                     (the %u32 (logand (the %u32 (logxor e #xffffffff)) g)))))
-               (t1 (u32+ hh s1 ch (aref k i) (aref w i)))
-               (s0 (xor3 (rotr a 2) (rotr a 13) (rotr a 22)))
-               (maj (xor3 (the %u32 (logand a b)) (the %u32 (logand a c)) (the %u32 (logand b c))))
-               (t2 (u32+ s0 maj)))
-          (declare (type %u32 s1 ch t1 s0 maj t2))
+        (let* ((ch (the %u32 (logxor g (the %u32 (logand e (the %u32 (logxor f g)))))))
+               (t1 (u32+ hh (sig e 6 11 25) ch (aref k i) (aref w i)))
+               (maj (the %u32 (logior (the %u32 (logand a b))
+                                      (the %u32 (logand c (the %u32 (logior a b)))))))
+               (t2 (u32+ (sig a 2 13 22) maj)))
+          (declare (type %u32 ch t1 maj t2))
           (setf hh g g f f e e (u32+ d t1) d c c b b a a (u32+ t1 t2))))
       (setf (aref h 0) (u32+ (aref h 0) a)
             (aref h 1) (u32+ (aref h 1) b)
@@ -197,7 +208,7 @@ place; any other octet vector is copied first."
 (defun %no-backend (algorithm)
   (error 'crypto-error
          :message (format nil "*crypto-backend* is nil — load a crypto-backend-* system ~
-(built in without one: :sha256, not ~s)" algorithm)))
+(built in without one: :sha256 and :sha512, not ~s)" algorithm)))
 
 (defmethod backend-digest ((backend null) algorithm data &key start end)
   (declare (ignore data start end))
