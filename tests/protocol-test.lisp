@@ -5,7 +5,7 @@
 
 (deftest no-backend-signals
   (let ((crypto-protocol:*crypto-backend* nil))
-    (ok (signals (crypto-protocol:digest #(1 2 3) :algorithm :sha512)
+    (ok (signals (crypto-protocol:digest #(1 2 3) :algorithm :sha384)
                  'crypto-protocol:crypto-error))
     (ok (signals (crypto-protocol:sign #(1 2 3) :algorithm :ed25519 :key #(1))
                  'crypto-protocol:crypto-error))

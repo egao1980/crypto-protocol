@@ -8,8 +8,8 @@
 
 (defvar *crypto-backend* nil
   "Current crypto backend. Set by loading crypto-backend-* . When NIL, :sha256
-digests and HMACs use the built-in pure-Lisp code (sha256.lisp); a set
-backend always takes over.")
+and :sha512 digests and HMACs use the built-in pure-Lisp code (sha256.lisp,
+sha512.lisp); a set backend always takes over.")
 
 (defconstant +seal-key-length+ 32)
 (defconstant +seal-nonce-length+ 12)
@@ -66,11 +66,11 @@ on a bad signature (fail closed)."))
 
 (defgeneric make-hasher (backend algorithm)
   (:documentation "Incremental digest context. BACKEND NIL: the built-in one
-(:sha256 only)."))
+(:sha256 and :sha512 only)."))
 
 (defgeneric make-mac-ctx (backend algorithm key)
   (:documentation "Incremental MAC context. BACKEND NIL: the built-in one
-(:sha256 only, HMAC-SHA256)."))
+(:sha256 and :sha512 only: HMAC-SHA256, HMAC-SHA512)."))
 
 (defgeneric update! (ctx data &key start end)
   (:documentation "Feed DATA into hasher/MAC context. Returns CTX."))
@@ -100,15 +100,16 @@ on a bad signature (fail closed)."))
 (defun digest (data &key (algorithm :sha256) (backend *crypto-backend*)
                       (start 0) end)
   "One-shot digest. Default ALGORITHM :sha256. With no backend (BACKEND and
-*CRYPTO-BACKEND* NIL) :sha256 uses the built-in pure-Lisp SHA-256; a set
-backend always takes over."
+*CRYPTO-BACKEND* NIL) :sha256 and :sha512 use the built-in pure-Lisp code;
+a set backend always takes over."
   (backend-digest backend algorithm (%octets data)
                   :start start :end end))
 
 (defun hmac (key data &key (algorithm :sha256) (backend *crypto-backend*)
                     (start 0) end)
   "One-shot HMAC. Default ALGORITHM :sha256 (HMAC-SHA256). With no backend
-:sha256 uses the built-in HMAC-SHA256; a set backend always takes over."
+:sha256 and :sha512 use the built-in HMACs; a set backend always takes
+over."
   (backend-hmac backend algorithm (%octets key) (%octets data)
                 :start start :end end))
 

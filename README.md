@@ -4,7 +4,7 @@ Lispy **CLOS** crypto for [cl-stack](https://github.com/egao1980/cl-stack) — r
 
 | System | Role | Repo |
 |--------|------|------|
-| `crypto-protocol` (`stack-crypto`) | Digests, HMAC (SHA-256 built in), AEAD, `seal`/`unseal`, **sign/verify** | this repo |
+| `crypto-protocol` (`stack-crypto`) | Digests, HMAC (SHA-256 and SHA-512 built in), AEAD, `seal`/`unseal`, **sign/verify** | this repo |
 | `crypto-backend-ironclad` | Default backend (pure Lisp; certificates and key files since 0.4.0) | [`egao1980/crypto-backend-ironclad`](https://github.com/egao1980/crypto-backend-ironclad) |
 | `crypto-backend-openssl` | OpenSSL math, native X.509 overrides, PQ | [`egao1980/crypto-backend-openssl`](https://github.com/egao1980/crypto-backend-openssl) |
 
@@ -177,8 +177,8 @@ Which one runs:
 - With no backend (`*crypto-backend*` NIL, or `:backend nil`), `:sha256`
   uses the built-in code. A NIL backend for `make-hasher` / `make-mac-ctx`
   means the built-in one too.
-- Other algorithms (`:sha512`, `:sha1`, ...) still need a backend and signal
-  `crypto-error` without one. No other built-in algorithms are planned.
+- Other algorithms (`:sha384`, `:sha1`, ...) still need a backend and signal
+  `crypto-error` without one. `:sha512` is built in since 0.7.0 (below).
 
 Tests: all NIST CAVP SHA-256 vectors (ShortMsg, LongMsg, Monte Carlo) and
 HMAC `[L=32]` vectors (`tests/fixtures/nist/`), plus 80 random inputs whose
@@ -187,7 +187,38 @@ digests and MACs come from the JDK and Bouncy Castle
 CI job re-checks them, and `check-python.py` checks them against Python
 `hashlib`). Speed matches the copy that cl-stack-pathlib carried.
 
-OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.6.0`
+## Built-in SHA-512 and HMAC-SHA512 (0.7.0)
+
+`:sha512` works with no backend too, with the same rules as `:sha256`:
+
+```lisp
+(stack-crypto:digest octets :algorithm :sha512)    ; 64 octets
+(stack-crypto:hmac key octets :algorithm :sha512)  ; HMAC-SHA512
+(stack-crypto:make-hasher nil :sha512)             ; incremental
+```
+
+Two compression functions give the same results. SBCL (64-bit) uses
+`(unsigned-byte 64)` words. CCL, ECL and ABCL use each word as two
+`(unsigned-byte 32)` halves: there 64-bit words are bignums, and the u64
+code ran about 100x slower. A test checks the two against each other.
+
+Speed on an M-series Mac, MiB/s, streaming 1 MiB chunks:
+
+| Lisp | SHA-256 | SHA-512 |
+|------|--------:|--------:|
+| SBCL 2.6 | 142 | 328 |
+| CCL 1.14 | 126 | 55 |
+| ECL | 122 | 30 |
+| ABCL 1.9 | 22 | 7 |
+
+Tests: all NIST CAVP SHA-512 vectors (ShortMsg, LongMsg, Monte Carlo) and
+HMAC `[L=64]` vectors, plus 80 random inputs whose digests and MACs come
+from the JDK and Bouncy Castle (`tests/fixtures/sha512/gold.sexp`, made by
+`tests/java/run.sh digest INPUTS sha512`; `check-python.py` checks them
+against Python `hashlib`). crypto-backend-ironclad's tests check that
+ironclad gives the same digests.
+
+OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.7.0`
 
 ## License
 
