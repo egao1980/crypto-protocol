@@ -202,19 +202,19 @@ Two compression functions give the same results. SBCL (64-bit) uses
 `(unsigned-byte 32)` halves: there 64-bit words are bignums, and the u64
 code ran about 100x slower. A test checks the two against each other.
 
-0.7.0 also makes SHA-256 faster on SBCL (rotations through the
-`sb-rotate-byte` contrib, one instruction on x86-64 and arm64; fewer masks).
-It is now within ~5% of ironclad's SHA-256, and SHA-512 is ~1.7x faster
-than ironclad's.
+0.7.0 and 0.7.1 also make SHA-256 faster: on SBCL rotations go through
+the `sb-rotate-byte` contrib (one instruction on x86-64 and arm64), and on
+every Lisp rounds 16-63 compute the message schedule as they use it. Both
+built-in hashes are now faster than ironclad's on SBCL.
 
 Speed on an M-series Mac, MiB/s, streaming 1 MiB chunks:
 
 | Lisp | SHA-256 | SHA-512 |
 |------|--------:|--------:|
-| SBCL 2.6 | 197 (0.6.0: 138; ironclad 213) | 408 (ironclad 240) |
-| CCL 1.14 | 155 | 55 |
-| ECL | 122 | 30 |
-| ABCL 1.9 | 22 | 9 |
+| SBCL 2.6 | 268 (0.6.0: 138; ironclad 221) | 434 (ironclad 246) |
+| CCL 1.14 | 156 | 55 |
+| ECL | 135 | 30 |
+| ABCL 1.9 | 38 | 11 |
 
 Tests: all NIST CAVP SHA-512 vectors (ShortMsg, LongMsg, Monte Carlo) and
 HMAC `[L=64]` vectors, plus 80 random inputs whose digests and MACs come
@@ -223,7 +223,7 @@ from the JDK and Bouncy Castle (`tests/fixtures/sha512/gold.sexp`, made by
 against Python `hashlib`). crypto-backend-ironclad's tests check that
 ironclad gives the same digests.
 
-OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.7.0`
+OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.7.1`
 
 ## License
 
