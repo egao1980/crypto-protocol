@@ -166,25 +166,29 @@ signals CRYPTO-WEAK-KEY with restarts CONTINUE (make it anyway) and USE-VALUE
                                   unless (eq k :backend) append (list k v)))))
 
 (defun generate-key (&key (nbytes +seal-key-length+))
-  "CSPRNG key material. Prefers secrets-protocol; falls back to Ironclad OS
-PRNG, also when secrets-protocol is loaded without a backend (its
-SECRETS-ERROR). No source: CRYPTO-ERROR (:cause that SECRETS-ERROR, if any)."
-  (let* ((sp (find-package :secrets-protocol))
-         (secrets (and sp (find-symbol "RANDOM-BYTES" sp)))
-         (secrets-error (and sp (find-symbol "SECRETS-ERROR" sp)))
-         (ip (find-package :ironclad))
-         (iron (and ip (find-symbol "RANDOM-DATA" ip)))
-         (cause nil))
-    (when (and secrets (fboundp secrets))
-      (handler-case (return-from generate-key (funcall secrets nbytes))
-        (error (c)
-          (unless (and secrets-error (find-class secrets-error nil) (typep c secrets-error))
-            (error c))
-          (setf cause c))))
-    (if (and iron (fboundp iron))
-        (funcall iron nbytes)
-        (error 'crypto-error :cause cause
-                             :message "no CSPRNG — load crypto-backend-ironclad"))))
+  "CSPRNG key material. Prefers secrets-protocol; falls back to Ironclad's OS
+PRNG, then OpenSSL's RAND_bytes when cl+ssl is loaded (cl-stack-ssl) — also
+when secrets-protocol is loaded without a backend (its SECRETS-ERROR). No
+source: CRYPTO-ERROR (:cause that SECRETS-ERROR, if any)."
+  (flet ((fn (package name)
+           (let* ((p (find-package package))
+                  (s (and p (find-symbol name p))))
+             (and s (fboundp s) s))))
+    (let ((secrets (fn :secrets-protocol "RANDOM-BYTES"))
+          (secrets-error (let ((p (find-package :secrets-protocol)))
+                           (and p (find-symbol "SECRETS-ERROR" p))))
+          (cause nil))
+      (when secrets
+        (handler-case (return-from generate-key (funcall secrets nbytes))
+          (error (c)
+            (unless (and secrets-error (find-class secrets-error nil) (typep c secrets-error))
+              (error c))
+            (setf cause c))))
+      (let ((source (or (fn :ironclad "RANDOM-DATA") (fn :cl+ssl "RANDOM-BYTES"))))
+        (if source
+            (funcall source nbytes)
+            (error 'crypto-error :cause cause
+                                 :message "no CSPRNG — load crypto-backend-ironclad or cl+ssl"))))))
 
 (defun %pack-sealed (nonce ciphertext tag)
   (let* ((magic +seal-magic+)
