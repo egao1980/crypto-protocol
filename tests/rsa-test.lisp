@@ -6,6 +6,9 @@
 ;;; encoding of the plaintext under the recovered seed (RFC 8017 7.1.2).
 ;;; Cross-checked once against openssl pkeyutl and JCA OAEPPadding (SHA-1 and
 ;;; SHA-256, 2048-bit key): both decrypted the Lisp ciphertexts.
+;;; RSA-ENCRYPT is written with :: because on the ABCL CI leg the cl-repo
+;;; client's crypto-protocol 0.7.1 shares the image and ABCL's DEFPACKAGE keeps
+;;; its old export list (cl-repository#384).
 
 (defun %oaep-key ()
   (crypto-protocol:load-public-key (uiop:read-file-string (fixture "rsa-oaep/public.pem"))
@@ -53,7 +56,7 @@
   "Full path; the seed needs a CSPRNG (secrets-protocol / Ironclad)."
   (let ((pt (%octs "pw")))
     (handler-case
-        (let ((ct (crypto-protocol:rsa-encrypt pt (%oaep-key) :hash :sha1 :backend nil)))
+        (let ((ct (crypto-protocol::rsa-encrypt pt (%oaep-key) :hash :sha1 :backend nil)))
           (ok (= 128 (length ct)))
           (ok (%oaep-decodes-to-p ct pt :sha1)))
       (crypto-protocol:crypto-error (e)
@@ -68,7 +71,7 @@
     (ok (= 128 (length (crypto-protocol::%oaep-encode
                         nil :sha256 (make-array 62 :element-type '(unsigned-byte 8))
                         #() 128 (make-array 32 :element-type '(unsigned-byte 8))))))
-    (ok (signals (crypto-protocol:rsa-encrypt (%octs "x") key :padding :pkcs1 :backend nil)
+    (ok (signals (crypto-protocol::rsa-encrypt (%octs "x") key :padding :pkcs1 :backend nil)
                  'crypto-protocol:crypto-unsupported))
-    (ok (signals (crypto-protocol:rsa-encrypt (%octs "x") :not-a-key :backend nil)
+    (ok (signals (crypto-protocol::rsa-encrypt (%octs "x") :not-a-key :backend nil)
                  'crypto-protocol:crypto-key-error))))
