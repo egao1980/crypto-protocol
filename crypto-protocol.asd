@@ -1,5 +1,5 @@
 (defsystem "crypto-protocol"
-  :version "0.8.0"
+  :version "0.9.0"
   :description "CLOS crypto protocol for cl-stack (recipes, hazmat AEAD/digest/HMAC/sign, X.509, CSRs, key files and PKCS#12 in pure Lisp on asn1-protocol, PQ KEM and signatures)"
   :author "egao1980"
   :license "MIT"
@@ -21,6 +21,7 @@
                (:file "pem")
                (:file "keys")
                (:file "certificates")
+               (:file "rsa")
                (:file "pkcs12")
                (:file "pq"))
   :in-order-to ((test-op (test-op "crypto-protocol/tests"))))
@@ -41,7 +42,8 @@
                (:file "parse-test")
                (:file "build-test")
                (:file "fuzz-test")
-               (:file "java-test"))
+               (:file "java-test")
+               (:file "rsa-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)
                (error "tests failed for ~A" (component-name c)))))

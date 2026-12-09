@@ -227,8 +227,9 @@ tries again with another password."
       (backend-load-private-key backend octets format password))))
 
 (defun load-public-key (data &key (format :auto) (backend *crypto-backend*))
-  "→ PUBLIC-KEY from SubjectPublicKeyInfo PEM or DER."
-  (backend-load-public-key (%ensure-backend backend) (%input-octets data) format))
+  "→ PUBLIC-KEY from SubjectPublicKeyInfo (or PKCS#1 RSA) PEM or DER. Parsing
+is built in: no backend is needed (BACKEND NIL works)."
+  (backend-load-public-key backend (%input-octets data) format))
 
 (defun encode-private-key (key &key (encoding :pem) (format :pkcs8) password
                                  (backend *crypto-backend*))

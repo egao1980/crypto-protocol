@@ -166,16 +166,25 @@ signals CRYPTO-WEAK-KEY with restarts CONTINUE (make it anyway) and USE-VALUE
                                   unless (eq k :backend) append (list k v)))))
 
 (defun generate-key (&key (nbytes +seal-key-length+))
-  "CSPRNG key material. Prefers secrets-protocol; falls back to Ironclad OS PRNG."
+  "CSPRNG key material. Prefers secrets-protocol; falls back to Ironclad OS
+PRNG, also when secrets-protocol is loaded without a backend (its
+SECRETS-ERROR). No source: CRYPTO-ERROR (:cause that SECRETS-ERROR, if any)."
   (let* ((sp (find-package :secrets-protocol))
          (secrets (and sp (find-symbol "RANDOM-BYTES" sp)))
+         (secrets-error (and sp (find-symbol "SECRETS-ERROR" sp)))
          (ip (find-package :ironclad))
-         (iron (and ip (find-symbol "RANDOM-DATA" ip))))
-    (cond
-      ((and secrets (fboundp secrets)) (funcall secrets nbytes))
-      ((and iron (fboundp iron)) (funcall iron nbytes))
-      (t (error 'crypto-error
-                :message "no CSPRNG — load crypto-backend-ironclad")))))
+         (iron (and ip (find-symbol "RANDOM-DATA" ip)))
+         (cause nil))
+    (when (and secrets (fboundp secrets))
+      (handler-case (return-from generate-key (funcall secrets nbytes))
+        (error (c)
+          (unless (and secrets-error (find-class secrets-error nil) (typep c secrets-error))
+            (error c))
+          (setf cause c))))
+    (if (and iron (fboundp iron))
+        (funcall iron nbytes)
+        (error 'crypto-error :cause cause
+                             :message "no CSPRNG — load crypto-backend-ironclad"))))
 
 (defun %pack-sealed (nonce ciphertext tag)
   (let* ((magic +seal-magic+)
