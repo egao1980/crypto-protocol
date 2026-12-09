@@ -419,7 +419,8 @@ OpenSSL writes 2048; OWASP (2023) asks 600000. Bind it for speed or strength.")
     (%rsa-public-value der)
     (%public-key-from-spki (%spki-der (%key-algorithm-oid :rsa) (%null-node) (%octets der)))))
 
-(defmethod backend-load-public-key ((b crypto-backend) octets format)
+(defmethod backend-load-public-key (b octets format)
+  (declare (ignore b))
   (let ((format (if (eq format :auto) (if (%pem-p octets) :pem :der) format)))
     (ecase format
       (:der

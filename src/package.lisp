@@ -30,6 +30,8 @@
            #:backend-cbc-decrypt
            #:backend-pkcs12-kdf
            #:backend-derive-public-key
+           #:backend-rsa-encrypt
+           #:rsa-encrypt
            #:update!
            #:finalize
 
