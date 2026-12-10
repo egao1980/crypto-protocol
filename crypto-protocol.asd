@@ -1,5 +1,5 @@
 (defsystem "crypto-protocol"
-  :version "0.9.1"
+  :version "0.10.0"
   :description "CLOS crypto protocol for cl-stack (recipes, hazmat AEAD/digest/HMAC/sign, X.509, CSRs, key files and PKCS#12 in pure Lisp on asn1-protocol, PQ KEM and signatures)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -14,6 +14,7 @@
                (:file "sha256")
                (:file "sha512")
                (:file "sha1")
+               (:file "md5")
                (:file "x509")
                (:file "defaults")
                (:file "math")
@@ -38,6 +39,7 @@
                (:file "sha256-test")
                (:file "sha512-test")
                (:file "sha1-test")
+               (:file "md5-test")
                (:file "pem-test")
                (:file "parse-test")
                (:file "build-test")
