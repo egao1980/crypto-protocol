@@ -8,8 +8,9 @@
 
 (defvar *crypto-backend* nil
   "Current crypto backend. Set by loading crypto-backend-* . When NIL, :sha256,
-:sha512 and :sha1 digests and HMACs use the built-in pure-Lisp code (sha256.lisp,
-sha512.lisp, sha1.lisp); a set backend always takes over.")
+:sha512 and :sha1 digests and HMACs, and :md5 digests, use the built-in
+pure-Lisp code (sha256.lisp, sha512.lisp, sha1.lisp, md5.lisp); a set backend
+always takes over.")
 
 (defconstant +seal-key-length+ 32)
 (defconstant +seal-nonce-length+ 12)
@@ -66,7 +67,7 @@ on a bad signature (fail closed)."))
 
 (defgeneric make-hasher (backend algorithm)
   (:documentation "Incremental digest context. BACKEND NIL: the built-in one
-(:sha256, :sha512 and :sha1 only)."))
+(:sha256, :sha512, :sha1 and :md5 only)."))
 
 (defgeneric make-mac-ctx (backend algorithm key)
   (:documentation "Incremental MAC context. BACKEND NIL: the built-in one
@@ -100,9 +101,10 @@ on a bad signature (fail closed)."))
 (defun digest (data &key (algorithm :sha256) (backend *crypto-backend*)
                       (start 0) end)
   "One-shot digest. Default ALGORITHM :sha256. With no backend (BACKEND and
-*CRYPTO-BACKEND* NIL) :sha256, :sha512 and :sha1 use the built-in pure-Lisp
+*CRYPTO-BACKEND* NIL) :sha256, :sha512, :sha1 and :md5 use the built-in pure-Lisp
 code; a set backend always takes over. :sha1 is for interop only (cache
-keys, git object ids, TOTP): never for signatures."
+keys, git object ids, TOTP): never for signatures. :md5 is legacy, for
+checksums and interop only (Quicklisp archive MD5s): never for security."
   (backend-digest backend algorithm (%octets data)
                   :start start :end end))
 

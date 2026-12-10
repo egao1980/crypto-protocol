@@ -4,7 +4,7 @@ Lispy **CLOS** crypto for [cl-stack](https://github.com/egao1980/cl-stack) — r
 
 | System | Role | Repo |
 |--------|------|------|
-| `crypto-protocol` (`stack-crypto`) | Digests, HMAC (SHA-256, SHA-512 and SHA-1 built in), AEAD, `seal`/`unseal`, **sign/verify** | this repo |
+| `crypto-protocol` (`stack-crypto`) | Digests, HMAC (SHA-256, SHA-512 and SHA-1 built in; legacy MD5 digest), AEAD, `seal`/`unseal`, **sign/verify** | this repo |
 | `crypto-backend-ironclad` | Default backend (pure Lisp; certificates and key files since 0.4.0) | [`egao1980/crypto-backend-ironclad`](https://github.com/egao1980/crypto-backend-ironclad) |
 | `crypto-backend-openssl` | OpenSSL math, native X.509 overrides, PQ | [`egao1980/crypto-backend-openssl`](https://github.com/egao1980/crypto-backend-openssl) |
 
@@ -246,6 +246,24 @@ Bouncy Castle (`tests/fixtures/sha1/gold.sexp`, made by
 against Python `hashlib` and PyCA).
 
 OCI: `ghcr.io/egao1980/cl-systems/crypto-protocol:0.8.0`
+
+## Built-in MD5 (0.10.0, legacy)
+
+`:md5` digests work with no backend (RFC 1321, pure Lisp):
+
+```lisp
+(stack-crypto:digest octets :algorithm :md5)  ; 16 octets
+(stack-crypto:make-hasher nil :md5)           ; incremental
+```
+
+MD5 is legacy, for checksums and interop only: Quicklisp archive MD5s
+(cl-repository's Quicklisp exporter), Content-MD5 headers. It is broken:
+never use it for signatures, passwords or new integrity checks. No
+HMAC-MD5 is built in.
+
+Tests: the RFC 1321 A.5 suite, block-boundary lengths (55-65, 119-129
+octets), 1 MiB and the million-`a` message, checked against Python
+`hashlib`, one-shot and incremental.
 
 ## License
 
