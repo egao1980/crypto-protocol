@@ -146,9 +146,11 @@ with :cause, signalled while the original restarts are still active."
                     :message (format nil "unknown name attribute ~s" field))))))
 
 (defun %attribute-value-string (node)
+  "→ (values text hex-p). A string type gives its text; any other type gives
+#<hex of its DER> and HEX-P true (RFC 4514 2.4)."
   (if (member (asn1:node-type node) +string-types+)
-      (asn1:node-value node)
-      (concatenate 'string "#" (%hex (asn1:node-der node)))))
+      (values (asn1:node-value node) nil)
+      (values (concatenate 'string "#" (%hex (asn1:node-der node))) t)))
 
 (defun %rdns (name)
   "RDN list of a decoded NAME choice: list of lists of (oid . node)."
@@ -165,20 +167,19 @@ with :cause, signalled while the original restarts are still active."
                      collect (cons (%attribute-name oid) (%attribute-value-string node)))))
 
 (defun %escape-rfc4514 (value)
-  (if (and (plusp (length value)) (char= (char value 0) #\#)
-           (every (lambda (c) (digit-char-p c 16)) (subseq value 1)))
-      value                             ; hex dump of an unknown value
-      (with-output-to-string (s)
-        (loop with n = (length value)
-              for i from 0
-              for c across value
-              do (cond ((find c ",+\"\\<>;") (write-char #\\ s) (write-char c s))
-                       ((or (and (= i 0) (find c "# "))
-                            (and (= i (1- n)) (char= c #\Space)))
-                        (write-char #\\ s) (write-char c s))
-                       ((or (< (char-code c) 32) (= (char-code c) 127))
-                        (format s "\\~2,'0X" (char-code c)))
-                       (t (write-char c s)))))))
+  "RFC 4514 2.4 escaping of a string VALUE (a leading # included: only a value
+of a non-string type prints as #hex, and that one is not passed here)."
+  (with-output-to-string (s)
+    (loop with n = (length value)
+          for i from 0
+          for c across value
+          do (cond ((find c ",+\"\\<>;") (write-char #\\ s) (write-char c s))
+                   ((or (and (= i 0) (find c "# "))
+                        (and (= i (1- n)) (char= c #\Space)))
+                    (write-char #\\ s) (write-char c s))
+                   ((or (< (char-code c) 32) (= (char-code c) 127))
+                    (format s "\\~2,'0X" (char-code c)))
+                   (t (write-char c s))))))
 
 (defun %name-string (name)
   "RFC 4514 string, most specific RDN first."
@@ -188,8 +189,8 @@ with :cause, signalled while the original restarts are still active."
                  collect (format nil "~{~a~^+~}"
                                  (loop for (oid . node) in rdn
                                        collect (format nil "~a=~a" (%attribute-name oid)
-                                                       (%escape-rfc4514
-                                                        (%attribute-value-string node)))))))))
+                                                       (multiple-value-bind (text hex-p) (%attribute-value-string node)
+                                                         (if hex-p text (%escape-rfc4514 text))))))))))
 
 (defun %printable-p (string)
   (every (lambda (c) (or (alphanumericp c) (find c " '()+,-./:=?"))) string))

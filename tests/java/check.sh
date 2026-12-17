@@ -22,6 +22,13 @@ check_digest() { # dir gold-file inputs-file [sha512] (files in fixtures/DIR)
   if ! diff -u "$fx/$1/$2" "$out"; then status=1; fi
   rm -f "$out"
 }
+check_jwk() { # dir gold-file inputs-file (files in fixtures/DIR)
+  local out; out="$(mktemp)"
+  "$here/run.sh" jwk "$fx/$1/$3" > "$out"
+  if [ "${update:-}" = 1 ]; then mv "$out" "$fx/$1/$2"; return; fi
+  if ! diff -u "$fx/$1/$2" "$out"; then status=1; fi
+  rm -f "$out"
+}
 [ "${1:-}" = --update ] && update=1
 . "$here/sets.sh"
 exit $status

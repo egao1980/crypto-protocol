@@ -1,5 +1,5 @@
 (defsystem "crypto-protocol"
-  :version "0.10.0"
+  :version "0.11.0"
   :description "CLOS crypto protocol for cl-stack (recipes, hazmat AEAD/digest/HMAC/sign, X.509, CSRs, key files and PKCS#12 in pure Lisp on asn1-protocol, PQ KEM and signatures)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -24,7 +24,8 @@
                (:file "certificates")
                (:file "rsa")
                (:file "pkcs12")
-               (:file "pq"))
+               (:file "pq")
+               (:file "jwk"))
   :in-order-to ((test-op (test-op "crypto-protocol/tests"))))
 
 (defsystem "crypto-protocol/tests"
@@ -45,7 +46,8 @@
                (:file "build-test")
                (:file "fuzz-test")
                (:file "java-test")
-               (:file "rsa-test"))
+               (:file "rsa-test")
+               (:file "jwk-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)
                (error "tests failed for ~A" (component-name c)))))
