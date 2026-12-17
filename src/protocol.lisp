@@ -47,10 +47,30 @@ always takes over.")
   (:documentation "One-shot HMAC. ALGORITHM is the hash, e.g. :sha256."))
 
 (defgeneric backend-aead-encrypt (backend algorithm key plaintext &key nonce aad)
-  (:documentation "→ (values ciphertext nonce tag). Nonce generated if NIL."))
+  (:documentation "→ (values ciphertext nonce tag). Nonce generated if NIL. TAG is
++SEAL-TAG-LENGTH+ (16) octets."))
 
 (defgeneric backend-aead-decrypt (backend algorithm key ciphertext &key nonce tag aad)
-  (:documentation "→ plaintext octets, or signal crypto-authentication-error."))
+  (:documentation "→ plaintext octets, or signal CRYPTO-AUTHENTICATION-ERROR.
+TAG must be exactly +SEAL-TAG-LENGTH+ (16) octets, for every ALGORITHM: a
+shorter or longer tag (or none) signals CRYPTO-AUTHENTICATION-ERROR before the
+method runs (an :AROUND method on CRYPTO-BACKEND checks it), so a backend whose
+cipher compares only the octets it is given cannot accept a truncated tag."))
+
+(defun %check-aead-tag (tag)
+  "TAG as octets, or CRYPTO-AUTHENTICATION-ERROR when it is not 16 octets."
+  (let ((octets (and tag (not (stringp tag)) (typep tag 'vector) (%octets tag))))
+    (unless (and octets (= (length octets) +seal-tag-length+))
+      (error 'crypto-authentication-error
+             :message (format nil "AEAD tag must be ~d octets, got ~:[none~;~:*~d~]"
+                              +seal-tag-length+ (and octets (length octets)))))
+    octets))
+
+(defmethod backend-aead-decrypt :around ((backend crypto-backend) algorithm key ciphertext
+                                         &key nonce tag aad)
+  (declare (ignore algorithm key ciphertext nonce aad))
+  (%check-aead-tag tag)
+  (call-next-method))
 
 (defgeneric backend-sign (backend algorithm key message &key)
   (:documentation "Sign MESSAGE with KEY. ALGORITHM is :ed25519, :ed448, :rsa-pss-sha256,
@@ -124,10 +144,12 @@ Prefer SEAL for application data."
                         (%octets plaintext) :nonce nonce :aad aad))
 
 (defun aead-decrypt (ciphertext &key key (algorithm :aes-gcm) nonce tag aad
-                                 (backend *crypto-backend*))
-  "Hazmat AEAD decrypt. Signals CRYPTO-AUTHENTICATION-ERROR on bad tag."
-  (backend-aead-decrypt (%ensure-backend backend) algorithm (%octets key)
-                        (%octets ciphertext) :nonce nonce :tag tag :aad aad))
+                                  (backend *crypto-backend*))
+  "Hazmat AEAD decrypt. Signals CRYPTO-AUTHENTICATION-ERROR on a bad tag, and on a
+TAG that is not +SEAL-TAG-LENGTH+ (16) octets (truncated tags are refused)."
+  (let ((tag (%check-aead-tag tag)))
+    (backend-aead-decrypt (%ensure-backend backend) algorithm (%octets key)
+                          (%octets ciphertext) :nonce nonce :tag tag :aad aad)))
 
 (defun sign (message &key algorithm key (backend *crypto-backend*))
   "Hazmat sign. KEY is a PRIVATE-KEY, a backend key object or raw octets
@@ -220,16 +242,19 @@ source: CRYPTO-ERROR (:cause that SECRETS-ERROR, if any)."
               (subseq sealed tag-start)))))
 
 (defun seal (plaintext &key key aad (backend *crypto-backend*))
-  "Recipe: AES-256-GCM sealed blob (magic||nonce||ct||tag). KEY must be 32 octets.
-Nonce is generated fresh. Prefer this over raw AEAD-ENCRYPT."
-  (let ((key (%octets (or key (generate-key)))))
+  "Recipe: AES-256-GCM sealed blob (magic||nonce||ct||tag). KEY (required) must be
+32 octets: GENERATE-KEY makes one. Nonce is generated fresh. Prefer this over raw
+AEAD-ENCRYPT."
+  (unless key
+    (error 'crypto-key-error :message "seal requires :key"))
+  (let ((key (%octets key)))
     (unless (= (length key) +seal-key-length+)
       (error 'crypto-key-error
              :message (format nil "seal key must be ~d octets, got ~d"
                               +seal-key-length+ (length key))))
     (multiple-value-bind (ct nonce tag)
         (aead-encrypt plaintext :key key :algorithm :aes-gcm :aad aad
-                      :backend backend)
+                                :backend backend)
       (%pack-sealed nonce ct tag))))
 
 (defun unseal (sealed &key key aad (backend *crypto-backend*))

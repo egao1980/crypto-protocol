@@ -154,6 +154,10 @@
            #:+seal-magic+
            #:+seal-nonce-length+
            #:+seal-tag-length+
-           #:+seal-key-length+))
+           #:+seal-key-length+
+           #:jwk-public-key
+           #:crypto-jwk-error
+           #:crypto-jwk-unsupported
+           #:crypto-jwk-error-member))
 
 (in-package #:crypto-protocol)

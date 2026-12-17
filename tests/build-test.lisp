@@ -68,6 +68,29 @@
                                                      :signing-key ca-key)
                    'type-error)))))
 
+(defun %retag-first (der from to)
+  "DER with the tag octet FROM in front of the value #04024869 set to TO."
+  (let ((at (search (stack-encoding:encode "#04024869" :encoding :utf-8) der)))
+    (assert (and at (= from (aref der (- at 2)))))
+    (let ((copy (copy-seq der)))
+      (setf (aref copy (- at 2)) to)
+      copy)))
+
+(deftest rfc4514-leading-hash
+  ;; #35: a string value that looks like a hex dump is still a string: its
+  ;; leading # is escaped. A value of another type prints as #<hex of its DER>.
+  (with-fake
+    (let* ((key (crypto-protocol:load-private-key (fixture "pyca/ca-key.pem")))
+           (cert (crypto-protocol:make-self-signed-certificate
+                  key :subject '(("CN" . "#04024869")) :serial-number 1 :days 1))
+           ;; same certificate, the CN's UTF8String (12) retagged as OCTET STRING (4)
+           (odd (crypto-protocol:load-certificate
+                 (%retag-first (crypto-protocol:certificate-der cert) 12 4))))
+      (ok (equal "CN=\\#04024869" (crypto-protocol:certificate-subject-string cert)))
+      (ok (equalp "CN=#0409233034303234383639" (crypto-protocol:certificate-issuer-string odd))
+          "the issuer comes first in the DER: that one is retagged")
+      (ok (equal '(("CN" . "#04024869")) (crypto-protocol:certificate-subject cert))))))
+
 (deftest build-csr
   (with-fake
     (let* ((key (crypto-protocol:load-private-key (fixture "pyca/ec-key.pem")))

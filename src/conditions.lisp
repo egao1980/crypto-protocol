@@ -25,6 +25,23 @@ holds the ASN1-ERROR or ENCODING-ERROR underneath, when there is one; its
 restarts (e.g. CONTINUE for an ASN1-DER-VIOLATION) stay active while handlers
 for this condition run."))
 
+(define-condition crypto-jwk-error (crypto-format-error)
+  ((jwk-member :initarg :member :initform nil :reader crypto-jwk-error-member
+               :documentation "Name of the JWK member at fault (\"kty\", \"x\", ...), or NIL."))
+  (:report (lambda (c s)
+             (format s "bad JWK~@[ member ~s~]~@[: ~a~]"
+                     (crypto-jwk-error-member c) (crypto-error-message c))))
+  (:documentation "A JWK (RFC 7517) that JWK-PUBLIC-KEY cannot read: not a JSON
+object, a member missing, not base64url, of the wrong size, or an EC point not
+on its curve. The report names the member, never its value."))
+
+(define-condition crypto-jwk-unsupported (crypto-jwk-error crypto-unsupported) ()
+  (:report (lambda (c s)
+             (format s "unsupported JWK~@[ ~a~]~@[: ~a~]"
+                     (crypto-jwk-error-member c) (crypto-error-message c))))
+  (:documentation "A well-formed JWK of a key type or curve JWK-PUBLIC-KEY does
+not read (kty \"oct\", an unknown crv). A JWKS reader can skip such keys."))
+
 (define-condition crypto-password-required (crypto-key-error) ()
   (:report (lambda (c s)
              (format s "password required~@[: ~a~]" (crypto-error-message c))))

@@ -265,6 +265,43 @@ Tests: the RFC 1321 A.5 suite, block-boundary lengths (55-65, 119-129
 octets), 1 MiB and the million-`a` message, checked against Python
 `hashlib`, one-shot and incremental.
 
+## JWK import, AEAD tag rule (0.11.0)
+
+`jwk-public-key` reads a JSON Web Key (RFC 7517) into a `public-key`. The
+JWK is a JSON object as json-protocol decodes it (hash-table or alist, string
+keys):
+
+```lisp
+(stack-crypto:jwk-public-key
+ '(("kty" . "OKP") ("crv" . "Ed25519")
+   ("x" . "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo")))
+;; => #<CRYPTO-PROTOCOL:PUBLIC-KEY :ED25519>
+```
+
+- `kty` `RSA` (`n`, `e`), `EC` (`crv` P-256 / P-384 / P-521 / secp256k1;
+  `x`, `y` full length, point checked on the curve), `OKP` (Ed25519, Ed448,
+  X25519, X448). base64url without padding.
+- Private members (`d`, ...) and `use` / `key_ops` / `alg` / `kid` are
+  ignored. Picking a key out of a JWKS is the caller's job.
+- `crypto-jwk-unsupported` (also `crypto-unsupported`): another `kty` or
+  `crv`, skip the key. `crypto-jwk-error` (a `crypto-format-error`):
+  malformed; `crypto-jwk-error-member` names the member, never its value.
+
+Tests: RFC 7517 A.1, RFC 7520 3.1 / 3.3, RFC 8037 A.2 / A.6 / A.7 and
+generated P-384, secp256k1, Ed448 keys: the SubjectPublicKeyInfo agrees with
+JCA + Bouncy Castle (`tests/java/run.sh jwk`, checked in CI) and PyCA
+(`tests/fixtures/jwk/gen.py`) for 10 of 10 keys.
+
+Also in 0.11.0:
+
+- `aead-decrypt` / `backend-aead-decrypt`: the tag must be 16 octets for
+  every backend, else `crypto-authentication-error` (an `:around` method on
+  `crypto-backend` checks it before the backend runs).
+- `seal` without `:key` signals `crypto-key-error` (it used to seal under a
+  random key and drop it).
+- RFC 4514 subject strings escape a leading `#` of a string value
+  (`CN=\#04024869`); only values of non-string types print as `#hex`.
+
 ## License
 
 MIT
