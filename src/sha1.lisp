@@ -32,8 +32,11 @@ git ids, TOTP): not for signatures."
            (optimize speed (safety 0)))
   (macrolet ((rotl (x n)
                #+sbcl `(the %u32 (sb-rotate-byte:rotate-byte ,n (byte 32 0) (the %u32 ,x)))
+               ;; masked before the shift: every value fits 32 bits, so a fixnum
                #-sbcl
-               `(the %u32 (logior (the %u32 (logand #xffffffff (%u32-op (ash (the %u32 ,x) ,n))))
+               `(the %u32 (logior (the %u32 (ash (the %u32 (logand (the %u32 ,x)
+                                                                   ,(1- (ash 1 (- 32 n)))))
+                                                 ,n))
                                   (the %u32 (ash (the %u32 ,x) ,(- n 32))))))
              ;; one mask for the whole sum: at most 5 terms, < 2^35
              (u32+ (&rest xs)
