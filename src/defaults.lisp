@@ -109,3 +109,41 @@ for P-521, :sha256 otherwise (ignored by EdDSA, ML-DSA and SLH-DSA keys)."
         ((typep key 'crypto-key) (signature-algorithm-for-key key))
         (t (error 'crypto-key-error
                   :message (format nil "~a requires :algorithm for a raw key" who)))))
+
+(defun sign (message &key algorithm key (backend *crypto-backend*))
+  "Hazmat sign. KEY is a PRIVATE-KEY, a backend key object or raw octets
+(Ed25519 seed / public). ALGORITHM defaults to SIGNATURE-ALGORITHM-FOR-KEY when
+KEY is a PRIVATE-KEY; other keys need it."
+  (unless key
+    (error 'crypto-key-error :message "sign requires :key"))
+  (setf algorithm (%sign-algorithm "sign" algorithm key))
+  (backend-sign (%ensure-backend backend) algorithm key
+                (if (stringp message)
+                    (error 'crypto-key-error
+                           :message "expected octets; encode strings before calling crypto APIs")
+                    (%octets message))))
+
+(defun verify (message signature &key algorithm key (backend *crypto-backend*))
+  "Hazmat verify. Signals CRYPTO-AUTHENTICATION-ERROR on a bad signature.
+ALGORITHM defaults as in SIGN."
+  (unless key
+    (error 'crypto-key-error :message "verify requires :key"))
+  (setf algorithm (%sign-algorithm "verify" algorithm key))
+  (backend-verify (%ensure-backend backend) algorithm key
+                  (if (stringp message)
+                      (error 'crypto-key-error
+                             :message "expected octets; encode strings before calling crypto APIs")
+                      (%octets message))
+                  (%octets signature)))
+
+(defun generate-key-pair (algorithm &rest options &key (backend *crypto-backend*)
+                                                     &allow-other-keys)
+  "→ (values private public) for ALGORITHM. Other keyword OPTIONS go to the
+backend. Defaults (2026-12): RSA keys get :bits *DEFAULT-RSA-BITS* (3072), :ec
+keys :curve *DEFAULT-EC-CURVE* (:p-384). RSA under *MINIMUM-RSA-BITS* (2048)
+signals CRYPTO-WEAK-KEY with restarts CONTINUE (make it anyway) and USE-VALUE
+(other bits). PQ signature keys: :ml-dsa-44/65/87, :slh-dsa-*."
+  (apply #'backend-generate-key-pair (%ensure-backend backend) algorithm
+         (%key-pair-options algorithm
+                            (loop for (k v) on options by #'cddr
+                                  unless (eq k :backend) append (list k v)))))
