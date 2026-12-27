@@ -16,7 +16,7 @@
                (:file "md5")))
 
 (defsystem "crypto-protocol"
-  :version "0.12.0"
+  :version "0.12.1"
   :description "CLOS crypto protocol for cl-stack (recipes, hazmat AEAD/digest/HMAC/sign, X.509, CSRs, key files and PKCS#12 in pure Lisp on asn1-protocol, PQ KEM and signatures)"
   :author "Nikolai Matiushev"
   :license "MIT"

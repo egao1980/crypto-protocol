@@ -61,8 +61,10 @@ elsewhere FORM as is."
              ;; SBCL: sb-rotate-byte, one rotate instruction on x86-64 and arm64
              (rotr (x n)
                #+sbcl `(the %u32 (sb-rotate-byte:rotate-byte ,(- n) (byte 32 0) (the %u32 ,x)))
+               ;; masked before the shift: every value fits 32 bits, so a fixnum
                #-sbcl
-               `(the %u32 (logior (the %u32 (logand #xffffffff (%u32-op (ash (the %u32 ,x) ,(- 32 n)))))
+               `(the %u32 (logior (the %u32 (ash (the %u32 (logand (the %u32 ,x) ,(1- (ash 1 n))))
+                                                 ,(- 32 n)))
                                   (shr ,x ,n))))
              (xor3 (a b c) `(the %u32 (logxor (the %u32 (logxor ,a ,b)) ,c)))
              ;; one mask for the whole sum: at most 5 terms, < 2^35
