@@ -5,6 +5,7 @@ Lispy **CLOS** crypto for [cl-stack](https://github.com/egao1980/cl-stack) — r
 | System | Role | Repo |
 |--------|------|------|
 | `crypto-protocol` (`stack-crypto`) | Digests, HMAC (SHA-256, SHA-512 and SHA-1 built in; legacy MD5 digest), AEAD, `seal`/`unseal`, **sign/verify** | this repo |
+| `crypto-protocol/digest` | The same package with only the backend protocol, the conditions and the built-in digests and HMACs. For users that only hash: no asn1-protocol, no key files (0.12.0) | this repo |
 | `crypto-backend-ironclad` | Default backend (pure Lisp; certificates and key files since 0.4.0) | [`egao1980/crypto-backend-ironclad`](https://github.com/egao1980/crypto-backend-ironclad) |
 | `crypto-backend-openssl` | OpenSSL math, native X.509 overrides, PQ | [`egao1980/crypto-backend-openssl`](https://github.com/egao1980/crypto-backend-openssl) |
 
@@ -162,7 +163,7 @@ SHA-256 and HMAC-SHA256 work with no backend loaded. They are pure Lisp
 (`(unsigned-byte 32)` arithmetic) and run on SBCL, CCL, ECL and ABCL.
 
 ```lisp
-(asdf:load-system "crypto-protocol")          ; no backend
+(asdf:load-system "crypto-protocol/digest")   ; no backend, no asn1-protocol
 (stack-crypto:digest octets)                  ; SHA-256, 32 octets
 (stack-crypto:hmac key octets)                ; HMAC-SHA256
 (let ((h (stack-crypto:make-hasher nil :sha256)))  ; incremental
